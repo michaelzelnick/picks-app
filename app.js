@@ -324,7 +324,7 @@ function settingsView(msg = "") {
     <div class="step"><b>1</b><span>Open this page in <b>Safari</b>.</span></div>
     <div class="step"><b>2</b><span>Tap the <span class="kbd">Share</span> button (square with an arrow pointing up).</span></div>
     <div class="step"><b>3</b><span>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</span></div>
-    <div class="step"><b>4</b><span>Open <b>Picks</b> from your Home Screen and come back here to turn on alerts.</span></div></div>`;
+    <div class="step"><b>4</b><span>Open <b>Ski Mi Picks</b> from your Home Screen and come back here to turn on alerts.</span></div></div>`;
   const alerts = ALERTS_URL ? `<div class="panel hl"><h3>🔔 Pick alerts ${subbed ? "· on for this phone" : ""}</h3>
     <p class="small muted">Get a notification when a log adds a new pick, flips or moves one, or drops one. Price-only changes don't alert. Works in the installed app.</p>
     <button class="btn wide" id="alerts-on">${subbed ? "Re-connect alerts" : "Enable pick alerts"}</button>${subbed ? `<button class="btn alt wide" id="alerts-off">Turn off alerts</button>` : ""}
@@ -442,7 +442,7 @@ function wireSettings() {
   const off = $("#alerts-off"); if (off) off.onclick = alertsOff;
   const sh = $("#share"); if (sh) sh.onclick = () => {
     const url = location.origin + location.pathname;
-    if (navigator.share) navigator.share({ title: "Picks", url }).catch(() => {});
+    if (navigator.share) navigator.share({ title: "Ski Mi Picks", url }).catch(() => {});
     else navigator.clipboard.writeText(url).then(() => { sh.textContent = "Copied ✓"; });
   };
   const save = $("#save"); if (!save) return;
