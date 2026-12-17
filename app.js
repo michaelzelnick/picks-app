@@ -6,7 +6,7 @@
 const DEFAULT_REPO = "michaelzelnick/sports-models";
 const DATA_PATH = "app/app_data.json";
 const PUBLIC_URL = "https://raw.githubusercontent.com/michaelzelnick/picks-app/data/app_data.json";  // friends' copy (no key)
-const ALERTS_URL = "https://picks-alerts.mjzelnick122-8e0.workers.dev";   // the Cloudflare helper's address (filled in once it exists)
+const ALERTS_URL = "https://picks-alerts.skimipicks.workers.dev";   // the Cloudflare helper's address (filled in once it exists)
 const VAPID_PUBLIC = "BAAeekGsVyuuWSuBGneusgDmmwRsGIY7E35KIcOkHFmsfSHL5lodj-vPugp6DHbYHWJTdGKHfQSq9R5q9svplng";
 const isAdmin = () => !!localStorage.getItem("token");
 const BREAK_EVEN = 0.524;
