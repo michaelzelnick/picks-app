@@ -110,3 +110,12 @@ input[type=text], input[type=password] { width: 100%; padding: 11px 12px; border
        border-radius: 12px; padding: 11px 18px; cursor: pointer; }
 .btn.alt { background: var(--chip); color: var(--text); border: 1px solid var(--line); }
 ol { padding-left: 20px; } li { margin: 4px 0; }
+#tabbar button[hidden] { display: none; }
+.panel.hl { border-color: #1E4A63; }
+.btn.wide { display: block; width: 100%; padding: 14px; font-size: 1rem; }
+.btn.alt.wide { margin-top: 8px; }
+.step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
+.step:first-of-type { border-top: 0; }
+.step > b { flex: 0 0 30px; height: 30px; border-radius: 50%; border: 1.5px solid #1E4A63; color: var(--blue);
+            display: flex; align-items: center; justify-content: center; font-size: 0.85rem; }
+.kbd { background: var(--blue); color: #0E1116; border-radius: 6px; padding: 1px 7px; font-weight: 700; font-size: 0.82rem; }

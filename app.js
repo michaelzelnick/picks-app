@@ -5,6 +5,10 @@
 
 const DEFAULT_REPO = "michaelzelnick/sports-models";
 const DATA_PATH = "app/app_data.json";
+const PUBLIC_URL = "https://raw.githubusercontent.com/michaelzelnick/picks-app/data/app_data.json";  // friends' copy (no key)
+const ALERTS_URL = "https://picks-alerts.mjzelnick122-8e0.workers.dev";   // the Cloudflare helper's address (filled in once it exists)
+const VAPID_PUBLIC = "BAAeekGsVyuuWSuBGneusgDmmwRsGIY7E35KIcOkHFmsfSHL5lodj-vPugp6DHbYHWJTdGKHfQSq9R5q9svplng";
+const isAdmin = () => !!localStorage.getItem("token");
 const BREAK_EVEN = 0.524;
 const MIN_SIMILAR = 30;
 const EDGE_BUCKETS = [[0, 4, "edges under 4 pts"], [4, 6, "4-6 pt edges"], [6, 999, "6+ pt edges"]];
@@ -310,24 +314,71 @@ function statsView() {
   return h;
 }
 
-// ---------- Settings: the read-only GitHub key lives only on this phone ----------
+// ---------- Settings (only shown on phones with your key, or when the address ends in #admin) ----------
 function settingsView(msg = "") {
   const repo = localStorage.getItem("repo") || DEFAULT_REPO;
-  const has = !!localStorage.getItem("token");
-  return `<h2>Settings</h2>${msg ? `<div class="banner warn">${msg}</div>` : ""}
-  <div class="panel"><h3>GitHub key ${has ? "✅ saved on this device" : "❌ not set yet"}</h3>
-  <p class="small muted">Your picks live in your private GitHub repo, so the app needs a <b>read-only</b> key to see them. It's saved only on this device, never in the app's code.</p>
+  const has = isAdmin();
+  const subbed = localStorage.getItem("alerts") === "on";
+  const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const steps = `<div class="panel"><h3> iPhone &amp; iPad</h3><p class="small muted">Apple doesn't show an install prompt, so add the app to your Home Screen by hand:</p>
+    <div class="step"><b>1</b><span>Open this page in <b>Safari</b>.</span></div>
+    <div class="step"><b>2</b><span>Tap the <span class="kbd">Share</span> button (square with an arrow pointing up).</span></div>
+    <div class="step"><b>3</b><span>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</span></div>
+    <div class="step"><b>4</b><span>Open <b>Picks</b> from your Home Screen and come back here to turn on alerts.</span></div></div>`;
+  const alerts = ALERTS_URL ? `<div class="panel hl"><h3>🔔 Pick alerts ${subbed ? "· on for this phone" : ""}</h3>
+    <p class="small muted">Get a notification when a log adds a new pick, flips or moves one, or drops one. Price-only changes don't alert. Works in the installed app.</p>
+    <button class="btn wide" id="alerts-on">${subbed ? "Re-connect alerts" : "Enable pick alerts"}</button>${subbed ? `<button class="btn alt wide" id="alerts-off">Turn off alerts</button>` : ""}
+    <p class="small" id="alert-msg"></p></div>
+    ${installed ? `<div class="banner ok">✓ You're using the installed app from your Home Screen.</div>` : steps}` : (installed ? "" : steps);
+  const admin = showSettings();
+  return `${msg ? `<div class="banner warn">${esc(msg)}</div>` : ""}${alerts}
+  ${admin ? `<div class="panel"><h3>Your GitHub key ${has ? "✅ saved on this device" : "❌ not set"}</h3>
+  <p class="small muted">The key makes this device the admin: it reads the private copy of the picks and shows this section. It's saved only on this device, never in the app's code. Friends don't need one.</p>
   <label for="tok">Key (starts with github_pat_)</label><input id="tok" type="password" autocomplete="off" placeholder="${has ? "•••••••• (saved)" : "paste it here"}">
   <label for="repo">Repo</label><input id="repo" type="text" value="${esc(repo)}" autocapitalize="off" autocorrect="off">
-  <button class="btn" id="save">Save and load picks</button> ${has ? `<button class="btn alt" id="forget">Forget key</button>` : ""}</div>
-  <div class="panel"><h3>About</h3><p class="small muted">Display only: it shows the same numbers as the Streamlit app, rebuilt by the autolog job every 30 minutes on game days. Logging buttons and the live line tool stay in the Streamlit app.</p>
+  <button class="btn" id="save">Save and load picks</button> ${has ? `<button class="btn alt" id="forget">Forget key</button>` : ""}</div>` : ""}
+  ${has ? `<div class="panel"><h3>Share with a friend</h3><p class="small muted">Send them this link. They'll see the picks, records and alerts, but not your key settings, and they don't need a key.</p>
+  <p class="small"><b>${esc(location.origin + location.pathname)}</b></p><button class="btn alt" id="share">Share link</button></div>` : ""}
+  <div class="panel"><h3>About</h3><p class="small muted">Display only: the same numbers as the Streamlit app, rebuilt by the autolog job on game days. Logging and the live line tool stay in Streamlit.</p>
   <p class="small muted">Data built: ${DATA ? esc(DATA.built.replace("T", " ")) : "—"} (Eastern)</p></div>`;
+}
+
+// ---------- Alerts: the phone tells the Cloudflare helper its push address; the GitHub job sends the alerts ----------
+async function helper(path, body) {
+  if (!ALERTS_URL) throw new Error("Alerts aren't set up yet.");
+  const r = await fetch(ALERTS_URL.replace(/\/$/, "") + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`The alerts helper answered ${r.status}. Try again in a minute.`);
+}
+function b64key(s) { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); }
+async function alertsOn() {
+  const out = $("#alert-msg"); out.textContent = "Setting up…";
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("This browser can't do alerts. On iPhone, open the app from your Home Screen (iOS 16.4 or newer).");
+    if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are blocked. Turn them on in iPhone Settings > Notifications > Picks, then try again.");
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(VAPID_PUBLIC) });
+    const j = sub.toJSON(); const name = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : "computer";
+    await helper("/subscribe", { endpoint: j.endpoint, keys: j.keys, name });
+    localStorage.setItem("alerts", "on"); render(); $("#alert-msg").textContent = "✅ Alerts are on. You'll get one the next time a pick changes.";
+  } catch (e) { out.textContent = "❌ " + e.message; }
+}
+async function alertsOff() {
+  const out = $("#alert-msg"); out.textContent = "Turning off…";
+  try {
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (sub) { await helper("/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+    localStorage.removeItem("alerts"); render();
+  } catch (e) { out.textContent = "❌ " + e.message; }
 }
 
 // ---------- Data ----------
 async function fetchData() {
   const token = localStorage.getItem("token");
-  if (!token) throw new Error("nokey");
+  if (!token) {   // friends: the public copy, no key needed
+    const p = await fetch(`${PUBLIC_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!p.ok) throw new Error(p.status === 404 ? "The picks aren't shared yet." : `Couldn't load picks (${p.status}). Try again in a minute.`);
+    return p.json();
+  }
   const repo = localStorage.getItem("repo") || DEFAULT_REPO;
   const r = await fetch(`https://api.github.com/repos/${repo}/contents/${DATA_PATH}?ref=data&t=${Date.now()}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
@@ -345,8 +396,7 @@ async function refresh() {
     try { localStorage.setItem("cache", JSON.stringify(DATA)); } catch (e) { /* phone storage full: just skip caching */ }
     render();
   } catch (e) {
-    if (e.message === "nokey") { state.tab = "Settings"; render(); }
-    else if (!DATA) { state.tab = "Settings"; render(e.message); }
+    if (!DATA) { state.tab = showSettings() ? "Settings" : state.tab; render(e.message); }
     else render(`Couldn't refresh: ${e.message} Showing the last saved copy.`);
   } finally { btn.classList.remove("spin"); }
 }
@@ -355,14 +405,15 @@ async function refresh() {
 function render(msg = "") {
   const tab = state.tab;
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-  $("#title").textContent = tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Settings" : tab === "NBA" ? "🏀 NBA" : "🏈 NFL";
+  $("#title").textContent = tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : "🏈 NFL";
   $("#updated").textContent = DATA ? `Updated ${fmtBuilt(DATA.built)}` : "";
   const pills = $("#pills");
   if (SECTIONS[tab]) {
     pills.innerHTML = SECTIONS[tab].map((s) => `<button class="pill ${state.view[tab] === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
   } else pills.innerHTML = "";
   let h = "";
-  if (tab === "Settings" || !DATA) h = settingsView(msg);
+  if (tab === "Settings" || (!DATA && showSettings())) h = settingsView(tab === "Settings" ? msg : msg);
+  else if (!DATA) h = `<div class="banner warn">${esc(msg || "Loading…")}</div>`;
   else {
     if (msg) h += `<div class="banner warn">${esc(msg)}</div>`;
     if (tab === "Stats") h += statsView();
@@ -384,7 +435,16 @@ function fmtBuilt(s) {
   return `${t.date === nyNow() ? "today" : `${t.dow} ${t.mon}`} ${clock(t)} (${ago})`;
 }
 
+function showSettings() { return isAdmin() || location.hash === "#admin"; }
+
 function wireSettings() {
+  const on = $("#alerts-on"); if (on) on.onclick = alertsOn;
+  const off = $("#alerts-off"); if (off) off.onclick = alertsOff;
+  const sh = $("#share"); if (sh) sh.onclick = () => {
+    const url = location.origin + location.pathname;
+    if (navigator.share) navigator.share({ title: "Picks", url }).catch(() => {});
+    else navigator.clipboard.writeText(url).then(() => { sh.textContent = "Copied ✓"; });
+  };
   const save = $("#save"); if (!save) return;
   save.onclick = () => {
     const tok = $("#tok").value.trim(); const repo = $("#repo").value.trim() || DEFAULT_REPO;
@@ -415,6 +475,7 @@ try { Object.assign(state, JSON.parse(localStorage.getItem("ui") || "{}")); } ca
 if (!["NBA", "NFL", "Stats", "Settings"].includes(state.tab)) state.tab = "NBA";
 try { DATA = JSON.parse(localStorage.getItem("cache") || "null"); } catch (e) { DATA = null; }
 if (DATA && state.tab === "Settings") state.tab = "NBA";
+if (location.hash === "#admin" && !isAdmin()) state.tab = "Settings";
 if (DATA) render();
 refresh();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

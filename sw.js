@@ -1,7 +1,7 @@
 // Keeps the app's own files on the phone so it opens instantly, even with bad signal.
 // Picks data is never stored here (the app saves the last copy itself).
 // Bump VERSION whenever the app's files change, so phones pick up the new version.
-const VERSION = "picks-v1";
+const VERSION = "picks-v2";
 const FILES = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -18,4 +18,19 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(fetch(e.request).then((r) => {
     const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r;
   }).catch(() => caches.match(e.request)));
+});
+
+// Pick alerts sent by the GitHub job.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch (err) { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Pick update", {
+    body: d.body || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: d.url || "./" } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) if ("focus" in c) return c.focus();
+    return clients.openWindow(e.notification.data.url || "./");
+  }));
 });
