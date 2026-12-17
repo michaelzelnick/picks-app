@@ -1,0 +1,420 @@
+// Picks: phone web app for the NBA and NFL paper-trading models.
+// Display only. It reads app/app_data.json, which the GitHub autolog job rebuilds on the
+// private repo's data branch using the same grading code as the Streamlit app.
+"use strict";
+
+const DEFAULT_REPO = "michaelzelnick/sports-models";
+const DATA_PATH = "app/app_data.json";
+const BREAK_EVEN = 0.524;
+const MIN_SIMILAR = 30;
+const EDGE_BUCKETS = [[0, 4, "edges under 4 pts"], [4, 6, "4-6 pt edges"], [6, 999, "6+ pt edges"]];
+const SECTIONS = { NBA: ["Picks", "Record", "Early lines", "Results"], NFL: ["Picks", "Record", "Early lines", "Results", "Anytime TD"] };
+const CHECKPOINTS = { NBA: ["games", 300, "Next review"], NFL: ["weeks", 18, "Full review after the season"] };
+const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "🕒 Upcoming", live: "🔴 Live" };
+
+let DATA = null;
+const state = { tab: "NBA", view: { NBA: "Picks", NFL: "Picks" } };
+
+// ---------- Small helpers ----------
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const GRADED = new Set(["win", "loss", "push"]);
+const OPEN = new Set(["upcoming", "live"]);
+const graded = (p) => p.filter((x) => GRADED.has(x.status));
+const sgn = (v, d = 2) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+const pct0 = (v) => (v == null ? "" : Math.round(v * 100) + "%");
+
+function wl(items) {
+  let w = 0, l = 0, p = 0;
+  for (const x of items) { if (x.status === "win") w++; else if (x.status === "loss") l++; else if (x.status === "push") p++; }
+  return [w, l, p];
+}
+function rec(items) { const [w, l, p] = wl(items); return w + l + p ? `${w}–${l}` + (p ? `–${p}` : "") : "—"; }
+function pct(items) { const [w, l] = wl(items); return w + l ? ((100 * w) / (w + l)).toFixed(1) + "%" : "no picks yet"; }
+
+function errors(games, market) {
+  const g = games.filter((x) => x.market === market);
+  if (!g.length) return null;
+  const me = g.reduce((a, x) => a + x.model_err, 0) / g.length, be = g.reduce((a, x) => a + x.book_err, 0) / g.length;
+  return { n: g.length, model: me, book: be, gap: me - be };
+}
+
+function gapSeries(games, market) {
+  const by = new Map();
+  for (const x of games.filter((x) => x.market === market)) {
+    const d = by.get(x.date) || [0, 0, 0];
+    d[0] += x.model_err; d[1] += x.book_err; d[2]++; by.set(x.date, d);
+  }
+  const days = [...by.keys()].sort(); let m = 0, b = 0, n = 0;
+  return days.map((d) => { const v = by.get(d); m += v[0]; b += v[1]; n += v[2]; return [d, (m - b) / n]; });
+}
+
+function moveSummary(rows, key) {
+  const m = rows.map((x) => x[key]).filter((v) => v != null);
+  if (!m.length) return null;
+  return { n: m.length, avg: m.reduce((a, v) => a + v, 0) / m.length, toward: m.filter((v) => v > 0).length,
+           away: m.filter((v) => v < 0).length, flat: m.filter((v) => v === 0).length };
+}
+
+function nyNow() {   // today's date in Eastern time, as YYYY-MM-DD
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+}
+function parseLocal(s) { // "2026-12-17 21:00" (Eastern, as logged) -> parts for display
+  const m = /^(\d{4})-(\d\d)-(\d\d)[ T]?(\d\d)?:?(\d\d)?/.exec(String(s || ""));
+  if (!m) return null;
+  return { date: `${m[1]}-${m[2]}-${m[3]}`, h: m[4] != null ? +m[4] : null, min: m[5] != null ? +m[5] : 0,
+           dow: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+           mon: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) };
+}
+function clock(t) { const h = t.h % 12 || 12; return `${h}:${String(t.min).padStart(2, "0")} ${t.h < 12 ? "AM" : "PM"}`; }
+function startText(x) {
+  const t = parseLocal(x.tip);
+  if (t && t.h != null) return t.date === nyNow() ? clock(t) : `${t.dow} ${clock(t)}`;
+  const d = parseLocal(x.date);
+  return d ? `${d.dow} ${d.mon}` : "";
+}
+const md = (d) => String(d).slice(5, 10).replace("-", "/");
+const when = (x) => String(x.date) + " " + (/^\d{4}/.test(x.tip || "") ? x.tip : "");
+
+function table(rows, cls = "") {
+  if (!rows.length) return `<p class="muted small">Nothing here yet.</p>`;
+  const cols = Object.keys(rows[0]);
+  return `<div class="tbl ${cls}"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r) => `<tr>${cols.map((c) => {
+      const v = r[c]; const k = /WIN/.test(v) ? "win" : /LOSS/.test(v) ? "loss" : "";
+      return `<td class="${k}">${esc(v)}</td>`; }).join("")}</tr>`).join("") + `</tbody></table></div>`;
+}
+const tile = (k, v, d = "") => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="d">${esc(d)}</div></div>`;
+const note = (t) => `<p class="note">${t}</p>`;
+
+// Line chart of the error gap over time (blue solid = spreads, orange dashed = totals).
+function chart(series, labels = ["Spread", "Total"]) {
+  const W = 340, H = 170, P = { l: 34, r: 8, t: 10, b: 20 };
+  const all = series.flat(); if (!all.length) return `<p class="muted small">No graded games yet.</p>`;
+  const dates = [...new Set(all.map((p) => p[0]))].sort();
+  const ys = all.map((p) => p[1]);
+  let lo = Math.min(0, ...ys), hi = Math.max(0, ...ys); const pad = (hi - lo) * 0.1 || 0.5; lo -= pad; hi += pad;
+  const X = (d) => P.l + (dates.length < 2 ? 0 : (dates.indexOf(d) / (dates.length - 1)) * (W - P.l - P.r));
+  const Y = (v) => P.t + ((hi - v) / (hi - lo)) * (H - P.t - P.b);
+  const colors = ["#4CC2FF", "#FFA94D"], dash = ["", "6 4"];
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Error gap over time">`;
+  const step = (hi - lo) > 3 ? 1 : 0.5;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? "#5A6474" : "#262C36"}" stroke-width="1"/>` +
+         `<text x="${P.l - 5}" y="${Y(v) + 3}" fill="#9AA4B2" font-size="9" text-anchor="end">${v > 0 ? "+" : ""}${v}</text>`;
+  }
+  s += `<text x="${P.l}" y="${H - 5}" fill="#9AA4B2" font-size="9">${md(dates[0])}</text>` +
+       `<text x="${W - P.r}" y="${H - 5}" fill="#9AA4B2" font-size="9" text-anchor="end">${md(dates[dates.length - 1])}</text>`;
+  series.forEach((ser, i) => {
+    if (!ser.length) return;
+    s += `<polyline fill="none" stroke="${colors[i]}" stroke-width="2.2" stroke-dasharray="${dash[i]}" stroke-linejoin="round" ` +
+         `vector-effect="non-scaling-stroke" points="${ser.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>`;
+  });
+  s += `</svg><div class="legend"><span><i style="background:#4CC2FF"></i>${labels[0]} (solid)</span><span><i class="dash"></i>${labels[1]} (dashed)</span></div>`;
+  return s;
+}
+
+// ---------- Verdicts (same rules as the Streamlit cards) ----------
+function verdict(x, done) {
+  const e = x.edge; if (e == null) return "";
+  const [lo, hi, name] = EDGE_BUCKETS.find((b) => b[0] <= e && e < b[1]);
+  const same = done.filter((g) => g.market === x.market && g.edge != null && lo <= g.edge && g.edge < hi);
+  const [w, l] = wl(same); const n = w + l; const rate = n ? w / n : null;
+  const hist = `${x.market} picks with ${name} so far: ${rec(same)}` + (n ? ` (${Math.round(rate * 100)}%)` : "");
+  let head, why;
+  if (x.big) { head = "🔎 Check the news first"; why = "The model is far from the books. That usually means the books know something the model doesn't, like an injury, a QB change or weather."; }
+  else if (x.uncertain) { head = "⏳ Wait for injury news"; why = "Questionable players could swing this pick 2+ points."; }
+  else if (n < MIN_SIMILAR) { head = "🤷 Too early to tell"; why = `Fewer than ${MIN_SIMILAR} graded picks like this, so the record can't say much yet.`; }
+  else if (rate >= BREAK_EVEN) { head = "👍 Fits what's been working"; why = `Picks like this have won ${Math.round(rate * 100)}%, above the 52.4% break-even. Still a small sample.`; }
+  else { head = "👎 Picks like this have been losing"; why = `They've won ${Math.round(rate * 100)}%, below the 52.4% break-even.`; }
+  return `<div class="verdict"><b>${head}</b><span>${esc(why)}</span><span class="hist">${esc(hist)}</span></div>`;
+}
+
+function edgeBanner(sport, games, done) {
+  const parts = [], ready = [];
+  for (const m of ["Spread", "Total"]) {
+    const e = errors(games, m); const [w, l] = wl(done.filter((x) => x.market === m));
+    if (e) { parts.push(`${m.toLowerCase()}s ${sgn(e.gap)}`); if (e.gap <= 0.3 && w + l >= 150 && w / (w + l) >= 0.54) ready.push(m.toLowerCase()); }
+  }
+  if (ready.length) return `<div class="banner ok">✅ <b>${sport} ${ready.join(" and ")} meet the checkpoints</b> in your status file (error gap within 0.3, 150+ picks at 54%+). Small amounts only.</div>`;
+  return `<div class="banner">🧪 <b>Is any of this a smart bet? Not proven yet.</b> Error gap vs the books: ${parts.join(", ") || "no graded games yet"} (needs +0.30 or lower), and ${done.length} graded picks (needs 150+ winning 54%+). Treat these as paper picks. The line on each card says how picks like it have done.</div>`;
+}
+
+function pickCards(items, done) {
+  if (!items.length) return `<p class="muted">No open picks right now.</p>`;
+  return `<div class="cards">` + items.map((x) => {
+    const i = String(x.pick).indexOf(" ("); const pick = i < 0 ? x.pick : x.pick.slice(0, i);
+    const price = i < 0 ? "" : x.pick.slice(i + 2).replace(/\)$/, "");
+    const chips = [x.market, ...(x.edge != null ? [`Edge ${x.edge.toFixed(1)}`] : [])].map((c) => `<span class="chip">${esc(c)}</span>`).join("") +
+      (x.big ? `<span class="chip big">🚩 Big disagreement</span>` : "") + (x.uncertain ? `<span class="chip unc">⚠️ Uncertain</span>` : "");
+    const pctHtml = x.cover != null ? `<div class="card-pct">${pct0(x.cover)}<span>model's %</span></div>` : "";
+    const bar = x.cover != null ? `<div class="bar"><div style="width:${pct0(x.cover)}"></div></div>` : "";
+    return `<div class="card"><div class="card-top"><span>${esc(x.matchup)} · ${esc(startText(x))}</span>` +
+      (x.status === "live" ? `<span class="live">● Live</span>` : `<span>Upcoming</span>`) + `</div>` +
+      `<div class="card-mid"><div><div class="card-pick">${esc(pick)}</div>${price ? `<div class="card-price">${esc(price)}</div>` : ""}</div>${pctHtml}</div>` +
+      `${bar}<div class="chips">${chips}</div>${verdict(x, done)}</div>`;
+  }).join("") + `</div>`;
+}
+
+// ---------- Sections ----------
+function picksView(sport, b) {
+  const open = b.picks.filter((x) => OPEN.has(x.status)).sort((a, c) => (when(a) < when(c) ? -1 : 1));
+  const done = graded(b.picks);
+  let h = `<h2>Open picks (${open.length})</h2>`;
+  if (open.length) h += edgeBanner(sport, b.games, done);
+  h += pickCards(open, done);
+  if (open.some((x) => x.uncertain)) h += note("⚠️ Uncertain = questionable players could move this pick 2+ points.");
+  if (open.some((x) => x.big)) {
+    const big = done.filter((x) => x.big);
+    h += note(`🚩 Big disagreement = the model and the books are ${DATA.big_edge}+ pts apart. The books often know something the model doesn't, like injury news. Picks this big so far: spreads ${rec(big.filter((x) => x.market === "Spread"))}, totals ${rec(big.filter((x) => x.market === "Total"))}.`);
+  }
+  if (open.length) h += note("<b>Model's %</b> = the model's own chance the pick wins, based on how far off its predictions usually are. It assumes the model is as sharp as the books, which it isn't yet, so the real chance is lower. The Record section checks whether it holds up.");
+  if (b.proj.length) {
+    h += `<h2>Projected scores (${b.proj.length})</h2>` + table([...b.proj].sort((a, c) => (when(a) < when(c) ? -1 : 1)).map((x) => ({
+      Game: x.matchup, "Projected score": x.proj, "Model spread": x.model_spread, "Book spread": x.book_spread,
+      "Model total": x.model_total, "Book total": x.book_total, Status: x.started ? "🔴 Live" : "🕒 Upcoming" })));
+    h += note("The model's margin and total split into a final score for each team. Typical miss is about 11 pts in the NBA and 10 in the NFL.");
+  }
+  if (b.last_log) {
+    const nl = b.last_log.indexOf("\n"); const first = b.last_log.slice(0, nl).replace("LOGGED ", ""); const body = b.last_log.slice(nl + 1);
+    const k = body.indexOf("PICKS SUMMARY");
+    h += `<details><summary>Last log output · ${esc(first)}</summary>${k >= 0 ? `<pre>${esc(body.slice(k).trim())}</pre>` : ""}<pre>${esc(body.trim())}</pre></details>`;
+  }
+  return h;
+}
+
+function recordView(sport, b) {
+  const done = graded(b.picks); const games = b.games;
+  let h = `<h2>${sport} record</h2><div class="tiles">` + tile("Overall record", rec(done), pct(done));
+  for (const m of ["Spread", "Total"]) { const it = done.filter((x) => x.market === m); h += tile(`${m} picks`, rec(it), pct(it)); }
+  for (const m of ["Spread", "Total"]) {
+    const e = errors(games, m);
+    h += e ? tile(`${m} error gap`, sgn(e.gap), `${e.model.toFixed(2)} vs books ${e.book.toFixed(2)} · ${e.n} games`) : tile(`${m} error gap`, "—", "no games yet");
+  }
+  h += `</div>` + note("Error gap = how many points further off the model is than the books on average. Lower is better; 0 = as accurate as the books. Break-even on picks is 52.4%.");
+  if (sport === "NBA") {
+    const c = done.filter((x) => !x.uncertain), u = done.filter((x) => x.uncertain);
+    h += `<p class="small"><b>Clean picks</b> ${rec(c)} (${pct(c)}) · <b>Uncertain picks</b> ${rec(u)} (${pct(u)})</p>`;
+  }
+  h += `<h2>Error gap over time</h2><div class="panel">${chart([gapSeries(games, "Spread"), gapSeries(games, "Total")])}</div>`;
+
+  const key = sport === "NBA" ? "date" : "week";
+  const groups = [...new Set(b.picks.map((x) => x[key]).filter((v) => v != null))].sort((a, c) => (a < c ? 1 : -1));
+  h += `<h2>${sport === "NBA" ? "Night by night" : "Week by week"}</h2>` + table(groups.map((g) => {
+    const sp = b.picks.filter((x) => x[key] === g && x.market === "Spread"), to = b.picks.filter((x) => x[key] === g && x.market === "Total");
+    const d = parseLocal(g);
+    return { [sport === "NBA" ? "Night" : "Week"]: sport === "NBA" ? `${d.dow} ${d.mon}` : `Week ${g}`,
+             Spreads: rec(sp), Totals: rec(to), Overall: rec([...sp, ...to]), Open: [...sp, ...to].filter((x) => OPEN.has(x.status)).length || "" };
+  }));
+
+  const rows = [];
+  for (const m of ["Spread", "Total"]) for (const [lo, hi, name] of [[0, 4, "under 4 pts"], [4, 6, "4–6 pts"], [6, 999, "6+ pts"]]) {
+    const it = done.filter((x) => x.market === m && x.edge != null && lo <= x.edge && x.edge < hi);
+    if (it.length) rows.push({ Market: m, Edge: name, Record: rec(it), "Win %": pct(it) });
+  }
+  h += `<h2>By edge size</h2>` + table(rows) + note("If bigger edges are real, they should win more often. Small groups swing a lot.");
+
+  const cal = [];
+  for (const [lo, hi, name] of [[0.5, 0.55, "50–55%"], [0.55, 0.6, "55–60%"], [0.6, 0.65, "60–65%"], [0.65, 1.01, "65%+"]]) {
+    const it = done.filter((x) => x.cover != null && lo <= x.cover && x.cover < hi);
+    if (it.length) cal.push({ "Model said": name, "Model's avg %": pct0(it.reduce((a, x) => a + x.cover, 0) / it.length), "Actually won": pct(it), Record: rec(it) });
+  }
+  const n = done.filter((x) => x.cover != null && x.status !== "push").length;
+  h += `<h2>Does the model's % hold up?</h2>` + table(cal) + note(`If the model's % is honest, the last two columns should roughly match. Needs ~150 picks before this means much (${n} so far).`);
+
+  const months = [...new Set([...done, ...games].map((x) => String(x.date).slice(0, 7)).filter((s) => /^\d{4}/.test(s)))].sort().reverse();
+  h += `<h2>Month by month</h2>` + table(months.map((mo) => {
+    const p = done.filter((x) => String(x.date).startsWith(mo)), g = games.filter((x) => String(x.date).startsWith(mo));
+    const r = { Month: parseLocal(mo + "-01").mon.split(" ")[0] + " " + mo.slice(0, 4), Spreads: rec(p.filter((x) => x.market === "Spread")), Totals: rec(p.filter((x) => x.market === "Total")) };
+    for (const m of ["Spread", "Total"]) { const e = errors(g, m); r[`${m} gap`] = e ? `${sgn(e.gap)} (${e.n} g)` : ""; }
+    return r;
+  })) + note("Books know the least early in the season, so if the model has an edge it may show up there first.");
+  return h;
+}
+
+function earlyView(sport, b) {
+  const early = b.early, moves = b.moves;
+  let h = `<h2>Early lines</h2><p class="small muted">Every game's <b>first</b> logged pick, graded at the line you'd have gotten then, and how the line moved from there to <b>DraftKings' closing line</b>. Lines moving <i>toward</i> the pick is the best early sign of a real edge.</p><div class="tiles">`;
+  for (const m of ["Spread", "Total"]) { const it = early.filter((x) => x.market === m && GRADED.has(x.status)); h += tile(`Early ${m.toLowerCase()} picks`, rec(it), pct(it)); }
+  const moved = early.filter((x) => x.move != null);
+  if (moved.length) {
+    const avg = moved.reduce((a, x) => a + x.move, 0) / moved.length;
+    h += tile("Line movement", `${sgn(avg)} pts`, `${moved.filter((x) => x.move > 0).length} of ${moved.length} moved toward the pick`);
+  } else h += tile("Line movement", "—", "no moves yet");
+  h += `</div>`;
+  h += `<details><summary>Game by game (newest 60)</summary>` + table([...early].sort((a, c) => (a.date < c.date ? 1 : -1)).slice(0, 60).map((x) => {
+    let mv = x.move == null ? "" : `${sgn(x.move, 1)} ` + (x.move > 0 ? "⬆️ toward" : x.move < 0 ? "⬇️ away" : "· none");
+    if (x.move != null && x.move_to === "last log") mv += " (to last log)";
+    return { Date: md(x.date), Game: x.matchup, "First pick": x.first_pick, "Open (DK)": x.dk_open ?? "", "First line": x.first_line,
+             "Close (DK)": x.dk_close ?? "", Move: mv, Result: RESULT[x.status] || x.status };
+  })) + `</details>`;
+
+  h += `<h2>All games: does the line move toward the model?</h2><p class="small muted">Every finished game the model logged, <b>pick or not</b>. If the model knows something the market doesn't yet, lines should drift its way more often than not.</p>`;
+  for (const m of ["Spread", "Total"]) {
+    const rows = moves.filter((x) => x.market === m);
+    const t = (label, r, key) => { const s = moveSummary(r, key); return s ? tile(label, `${sgn(s.avg)} pts`, `${s.toward} toward · ${s.away} away · ${s.flat} no move (${s.n})`) : tile(label, "—", "no games yet"); };
+    h += `<h3 style="margin-top:12px">${m}s</h3><div class="tiles">` + t("First log → close", rows, "from_first") + t("DK open → close", rows, "from_open") +
+         t("Non-pick games (first log → close)", rows.filter((x) => !x.pick), "from_first") + `</div>`;
+  }
+  const out = [];
+  for (const m of ["Spread", "Total"]) for (const [lo, hi, name] of [[0, 1, "under 1 pt"], [1, 2, "1–2 pts"], [2, 4, "2–4 pts"], [4, 999, "4+ pts"]]) {
+    const s = moveSummary(moves.filter((x) => x.market === m && lo <= x.gap_first && x.gap_first < hi), "from_first");
+    if (s) out.push({ Market: m, "Model vs line": name, Games: s.n, "Avg move toward model": sgn(s.avg), "Toward / away / none": `${s.toward} / ${s.away} / ${s.flat}` });
+  }
+  if (out.length) h += `<h3 style="margin-top:14px">By how far apart the model and the line were</h3>` + table(out);
+  h += note("Positive = the line moved toward the model's number (good sign). <b>First log → close</b> is the honest one: it only uses what the model knew when it ran. <b>Open → close</b> flatters the model, because injury news that moved the line was often already in the model's number too.");
+  return h;
+}
+
+function resultsView(sport, b) {
+  const done = graded(b.picks).sort((a, c) => (when(a) < when(c) ? 1 : -1));
+  return `<h2>Graded picks (${done.length})</h2>` + table(done.slice(0, 120).map((x) => ({
+    Date: md(x.date), Game: x.matchup, Market: x.market, Pick: x.pick + (x.uncertain ? "  ⚠️" : ""), Result: RESULT[x.status] })));
+}
+
+function tdView(sport, b) {
+  const td = b.td;
+  let h = `<div class="banner warn">🧪 <b>Testing only.</b> This checks whether our TD model beats DraftKings' anytime TD prices. It isn't proven yet, and DK takes a big cut on these bets, so don't bet them.</div>`;
+  if (!td) return h + `<p class="muted">Nothing logged yet. DraftKings' anytime TD prices are logged automatically before each NFL game day.</p>`;
+  const price = (v) => (v > 0 ? "+" : "") + v;
+  h += `<h2>This week (${td.week.length} players)</h2>` + table(td.week.map((r) => ({ Player: r.player, Team: r.team || "", Game: r.game, DK: price(r.dk),
+    "DK %": pct0(r.book_pct), "Model %": pct0(r.model_pct), Gap: r.gap == null ? "" : sgn(r.gap * 100, 0) })));
+  h += note("<b>DK %</b> = the chance DraftKings' price implies (it includes DK's cut, so it runs high). <b>Gap</b> = model % minus DK %, in points. Big gaps deserve suspicion: DK may know about an injury or role change.");
+  h += `<h2>Scorecard</h2>`;
+  if (!td.score) return h + `<p class="muted small">No finished games yet.</p>`;
+  const s = td.score;
+  h += `<div class="tiles">` + tile("Players graded", s.players, `${s.games} games`) + tile("Model accuracy", s.model_ll.toFixed(3), "lower is better") +
+       tile("DK accuracy", s.dk_ll.toFixed(3), "cut removed") + tile("Scored", pct0(s.scored), `DK said ${pct0(s.dk_said)}`) + `</div>`;
+  h += table(td.groups.map((g) => ({ Group: g.group, Players: g.players, "Model %": pct0(g.model_pct), "DK %": pct0(g.book_pct),
+    "Actually scored": pct0(g.scored), "$10 on each": (g.profit10 >= 0 ? "+$" : "−$") + Math.abs(Math.round(g.profit10)) })));
+  return h + note("The model needs to beat DK's accuracy over a few hundred players before this means anything. <b>$10 on each</b> is paper profit at DK's price.");
+}
+
+function statsView() {
+  let h = `<p class="small muted">Error gap = how many points further off the model is than the books, on average. Below 0 means the model is beating the books. That's the main signal; pick records mean little under ~150 picks. Break-even on picks is 52.4%.</p><div class="two">`;
+  for (const sport of ["NBA", "NFL"]) {
+    const b = DATA.sports[sport]; const done = graded(b.picks);
+    const sp = errors(b.games, "Spread"); const n = sp ? sp.n : 0;
+    h += `<div class="panel"><h3>${sport === "NBA" ? "🏀 NBA" : "🏈 NFL"} · ${n} games graded</h3><div class="tiles">`;
+    for (const m of ["Spread", "Total"]) {
+      const e = errors(b.games, m);
+      h += e ? tile(`${m} gap`, sgn(e.gap), e.gap < 0 ? "model closer" : "books closer") : tile(`${m} gap`, "—", "no games yet");
+    }
+    const [unit, target, label] = CHECKPOINTS[sport];
+    const doneN = unit === "games" ? n : Math.max(0, ...b.picks.map((x) => x.week || 0));
+    h += `</div><div class="progress"><div style="width:${Math.min(100, (100 * doneN) / target)}%"></div></div><div class="small muted">${label}: ${doneN} of ${target} ${unit}</div>`;
+    h += chart([gapSeries(b.games, "Spread").slice(-60), gapSeries(b.games, "Total").slice(-60)], ["Spread gap", "Total gap"]);
+    h += `<p class="small">Picks <b>${rec(done)}</b> (${pct(done)}) · spreads ${rec(done.filter((x) => x.market === "Spread"))} · totals ${rec(done.filter((x) => x.market === "Total"))}</p></div>`;
+  }
+  h += `</div>` + `<div class="banner">Before betting real money (even half-units): error gap within ~0.3 of the books, 150+ picks at 54%+, the totals issue fixed or tracked separately, and lines moving toward the picks.</div>`;
+  return h;
+}
+
+// ---------- Settings: the read-only GitHub key lives only on this phone ----------
+function settingsView(msg = "") {
+  const repo = localStorage.getItem("repo") || DEFAULT_REPO;
+  const has = !!localStorage.getItem("token");
+  return `<h2>Settings</h2>${msg ? `<div class="banner warn">${msg}</div>` : ""}
+  <div class="panel"><h3>GitHub key ${has ? "✅ saved on this device" : "❌ not set yet"}</h3>
+  <p class="small muted">Your picks live in your private GitHub repo, so the app needs a <b>read-only</b> key to see them. It's saved only on this device, never in the app's code.</p>
+  <label for="tok">Key (starts with github_pat_)</label><input id="tok" type="password" autocomplete="off" placeholder="${has ? "•••••••• (saved)" : "paste it here"}">
+  <label for="repo">Repo</label><input id="repo" type="text" value="${esc(repo)}" autocapitalize="off" autocorrect="off">
+  <button class="btn" id="save">Save and load picks</button> ${has ? `<button class="btn alt" id="forget">Forget key</button>` : ""}</div>
+  <div class="panel"><h3>About</h3><p class="small muted">Display only: it shows the same numbers as the Streamlit app, rebuilt by the autolog job every 30 minutes on game days. Logging buttons and the live line tool stay in the Streamlit app.</p>
+  <p class="small muted">Data built: ${DATA ? esc(DATA.built.replace("T", " ")) : "—"} (Eastern)</p></div>`;
+}
+
+// ---------- Data ----------
+async function fetchData() {
+  const token = localStorage.getItem("token");
+  if (!token) throw new Error("nokey");
+  const repo = localStorage.getItem("repo") || DEFAULT_REPO;
+  const r = await fetch(`https://api.github.com/repos/${repo}/contents/${DATA_PATH}?ref=data&t=${Date.now()}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+  if (r.status === 401) throw new Error("GitHub says the key is wrong or expired. Make a new one and paste it below.");
+  if (r.status === 404) throw new Error("Couldn't find the app data. Check the repo name, that the key can read it, and that the autolog has built app/app_data.json on the data branch.");
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}. Try again in a minute.`);
+  return r.json();
+}
+
+async function refresh() {
+  const btn = $("#refresh"); btn.classList.add("spin");
+  try {
+    if (location.search.includes("demo")) DATA = await (await fetch("demo.json", { cache: "no-store" })).json();
+    else DATA = await fetchData();
+    try { localStorage.setItem("cache", JSON.stringify(DATA)); } catch (e) { /* phone storage full: just skip caching */ }
+    render();
+  } catch (e) {
+    if (e.message === "nokey") { state.tab = "Settings"; render(); }
+    else if (!DATA) { state.tab = "Settings"; render(e.message); }
+    else render(`Couldn't refresh: ${e.message} Showing the last saved copy.`);
+  } finally { btn.classList.remove("spin"); }
+}
+
+// ---------- Layout ----------
+function render(msg = "") {
+  const tab = state.tab;
+  document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#title").textContent = tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Settings" : tab === "NBA" ? "🏀 NBA" : "🏈 NFL";
+  $("#updated").textContent = DATA ? `Updated ${fmtBuilt(DATA.built)}` : "";
+  const pills = $("#pills");
+  if (SECTIONS[tab]) {
+    pills.innerHTML = SECTIONS[tab].map((s) => `<button class="pill ${state.view[tab] === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
+  } else pills.innerHTML = "";
+  let h = "";
+  if (tab === "Settings" || !DATA) h = settingsView(msg);
+  else {
+    if (msg) h += `<div class="banner warn">${esc(msg)}</div>`;
+    if (tab === "Stats") h += statsView();
+    else {
+      const b = DATA.sports[tab]; const v = state.view[tab];
+      if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
+      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView }[v](tab, b);
+    }
+  }
+  $("#main").innerHTML = h;
+  wireSettings();
+  try { localStorage.setItem("ui", JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
+
+function fmtBuilt(s) {
+  const t = parseLocal(s); if (!t) return s;
+  const mins = Math.round((Date.parse(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })) - Date.parse(`${t.date}T${String(t.h).padStart(2, "0")}:${String(t.min).padStart(2, "0")}:00`)) / 60000);
+  const ago = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 1440 ? `${Math.round(mins / 60)} hr ago` : `${Math.round(mins / 1440)} days ago`;
+  return `${t.date === nyNow() ? "today" : `${t.dow} ${t.mon}`} ${clock(t)} (${ago})`;
+}
+
+function wireSettings() {
+  const save = $("#save"); if (!save) return;
+  save.onclick = () => {
+    const tok = $("#tok").value.trim(); const repo = $("#repo").value.trim() || DEFAULT_REPO;
+    if (tok) localStorage.setItem("token", tok);
+    localStorage.setItem("repo", repo);
+    state.tab = "NBA"; refresh();
+  };
+  const f = $("#forget"); if (f) f.onclick = () => { localStorage.removeItem("token"); render(); };
+}
+
+document.querySelector("#tabbar").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.tab = b.dataset.tab; render(); window.scrollTo(0, 0);
+});
+document.querySelector("#pills").addEventListener("click", (e) => {
+  const b = e.target.closest(".pill"); if (!b) return;
+  state.view[state.tab] = b.dataset.view; render(); window.scrollTo(0, 0);
+});
+$("#refresh").addEventListener("click", refresh);
+// Coming back to the app after a while: grab the newest data.
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now(); else if (Date.now() - hiddenAt > 60000) refresh();
+});
+
+// Start instantly from the last saved copy, then refresh in the background.
+try { Object.assign(state, JSON.parse(localStorage.getItem("ui") || "{}")); } catch (e) { /* ignore */ }
+if (!["NBA", "NFL", "Stats", "Settings"].includes(state.tab)) state.tab = "NBA";
+try { DATA = JSON.parse(localStorage.getItem("cache") || "null"); } catch (e) { DATA = null; }
+if (DATA && state.tab === "Settings") state.tab = "NBA";
+if (DATA) render();
+refresh();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
