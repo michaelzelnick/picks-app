@@ -8,7 +8,7 @@ const DATA_PATH = "app/app_data.json";
 const PUBLIC_URL = "https://raw.githubusercontent.com/michaelzelnick/picks-app/data/app_data.json";  // friends' copy (no key)
 const ALERTS_URL = "https://picks-alerts.skimipicks.workers.dev";   // the Cloudflare helper's address (filled in once it exists)
 const VAPID_PUBLIC = "BAAeekGsVyuuWSuBGneusgDmmwRsGIY7E35KIcOkHFmsfSHL5lodj-vPugp6DHbYHWJTdGKHfQSq9R5q9svplng";
-const isAdmin = () => !!localStorage.getItem("token");
+const isAdmin = () => !!localStorage.getItem(NS + "token");
 const BREAK_EVEN = 0.524;
 const MIN_SIMILAR = 30;
 const EDGE_BUCKETS = [[0, 4, "edges under 4 pts"], [4, 6, "4-6 pt edges"], [6, 999, "6+ pt edges"]];
@@ -17,6 +17,9 @@ const CHECKPOINTS = { NBA: ["games", 300, "Next review"], NFL: ["weeks", 18, "Fu
 const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "🕒 Upcoming", live: "🔴 Live" };
 
 let DATA = null;
+// The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
+const DEV = location.pathname.includes("/dev/");
+const NS = DEV ? "dev:" : "";
 const state = { tab: "NBA", view: { NBA: "Picks", NFL: "Picks" } };
 
 // ---------- Small helpers ----------
@@ -316,9 +319,9 @@ function statsView() {
 
 // ---------- Settings (only shown on phones with your key, or when the address ends in #admin) ----------
 function settingsView(msg = "") {
-  const repo = localStorage.getItem("repo") || DEFAULT_REPO;
+  const repo = localStorage.getItem(NS + "repo") || DEFAULT_REPO;
   const has = isAdmin();
-  const subbed = localStorage.getItem("alerts") === "on";
+  const subbed = localStorage.getItem(NS + "alerts") === "on";
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const steps = `<div class="panel"><h3> iPhone &amp; iPad</h3><p class="small muted">Apple doesn't show an install prompt, so add the app to your Home Screen by hand:</p>
     <div class="step"><b>1</b><span>Open this page in <b>Safari</b>.</span></div>
@@ -359,7 +362,7 @@ async function alertsOn() {
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(VAPID_PUBLIC) });
     const j = sub.toJSON(); const name = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : "computer";
     await helper("/subscribe", { endpoint: j.endpoint, keys: j.keys, name });
-    localStorage.setItem("alerts", "on"); render(); $("#alert-msg").textContent = "✅ Alerts are on. You'll get one the next time a pick changes.";
+    localStorage.setItem(NS + "alerts", "on"); render(); $("#alert-msg").textContent = "✅ Alerts are on. You'll get one the next time a pick changes.";
   } catch (e) { out.textContent = "❌ " + e.message; }
 }
 async function alertsOff() {
@@ -367,19 +370,19 @@ async function alertsOff() {
   try {
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
     if (sub) { await helper("/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
-    localStorage.removeItem("alerts"); render();
+    localStorage.removeItem(NS + "alerts"); render();
   } catch (e) { out.textContent = "❌ " + e.message; }
 }
 
 // ---------- Data ----------
 async function fetchData() {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem(NS + "token");
   if (!token) {   // friends: the public copy, no key needed
     const p = await fetch(`${PUBLIC_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!p.ok) throw new Error(p.status === 404 ? "The picks aren't shared yet." : `Couldn't load picks (${p.status}). Try again in a minute.`);
     return p.json();
   }
-  const repo = localStorage.getItem("repo") || DEFAULT_REPO;
+  const repo = localStorage.getItem(NS + "repo") || DEFAULT_REPO;
   const r = await fetch(`https://api.github.com/repos/${repo}/contents/${DATA_PATH}?ref=data&t=${Date.now()}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
   if (r.status === 401) throw new Error("GitHub says the key is wrong or expired. Make a new one and paste it below.");
@@ -393,7 +396,7 @@ async function refresh() {
   try {
     if (location.search.includes("demo")) DATA = await (await fetch("demo.json", { cache: "no-store" })).json();
     else DATA = await fetchData();
-    try { localStorage.setItem("cache", JSON.stringify(DATA)); } catch (e) { /* phone storage full: just skip caching */ }
+    try { localStorage.setItem(NS + "cache", JSON.stringify(DATA)); } catch (e) { /* phone storage full: just skip caching */ }
     render();
   } catch (e) {
     if (!DATA) { state.tab = showSettings() ? "Settings" : state.tab; render(e.message); }
@@ -405,6 +408,7 @@ async function refresh() {
 function render(msg = "") {
   const tab = state.tab;
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#title").classList.toggle("dev", DEV);
   $("#title").textContent = tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : "🏈 NFL";
   $("#updated").textContent = DATA ? `Updated ${fmtBuilt(DATA.built)}` : "";
   const pills = $("#pills");
@@ -425,7 +429,7 @@ function render(msg = "") {
   }
   $("#main").innerHTML = h;
   wireSettings();
-  try { localStorage.setItem("ui", JSON.stringify(state)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(NS + "ui", JSON.stringify(state)); } catch (e) { /* ignore */ }
 }
 
 function fmtBuilt(s) {
@@ -448,11 +452,11 @@ function wireSettings() {
   const save = $("#save"); if (!save) return;
   save.onclick = () => {
     const tok = $("#tok").value.trim(); const repo = $("#repo").value.trim() || DEFAULT_REPO;
-    if (tok) localStorage.setItem("token", tok);
-    localStorage.setItem("repo", repo);
+    if (tok) localStorage.setItem(NS + "token", tok);
+    localStorage.setItem(NS + "repo", repo);
     state.tab = "NBA"; refresh();
   };
-  const f = $("#forget"); if (f) f.onclick = () => { localStorage.removeItem("token"); render(); };
+  const f = $("#forget"); if (f) f.onclick = () => { localStorage.removeItem(NS + "token"); render(); };
 }
 
 document.querySelector("#tabbar").addEventListener("click", (e) => {
@@ -471,9 +475,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // Start instantly from the last saved copy, then refresh in the background.
-try { Object.assign(state, JSON.parse(localStorage.getItem("ui") || "{}")); } catch (e) { /* ignore */ }
+try { Object.assign(state, JSON.parse(localStorage.getItem(NS + "ui") || "{}")); } catch (e) { /* ignore */ }
 if (!["NBA", "NFL", "Stats", "Settings"].includes(state.tab)) state.tab = "NBA";
-try { DATA = JSON.parse(localStorage.getItem("cache") || "null"); } catch (e) { DATA = null; }
+try { DATA = JSON.parse(localStorage.getItem(NS + "cache") || "null"); } catch (e) { DATA = null; }
 if (DATA && state.tab === "Settings") state.tab = "NBA";
 if (location.hash === "#admin" && !isAdmin()) state.tab = "Settings";
 if (DATA) render();

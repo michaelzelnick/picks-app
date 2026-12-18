@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ski Mi Dev">
+<meta name="robots" content="noindex">
+<title>Ski Mi Dev</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="title-row">
+    <h1 id="title">Ski Mi Picks</h1>
+    <button id="refresh" class="icon-btn" aria-label="Refresh">↻</button>
+  </div>
+  <div id="updated" class="muted small"></div>
+  <nav id="pills" class="pills" aria-label="Sections"></nav>
+</header>
+
+<main id="main"><p class="muted">Loading…</p></main>
+
+<nav id="tabbar" aria-label="Main">
+  <button data-tab="NBA"><span class="ti">🏀</span><span>NBA</span></button>
+  <button data-tab="NFL"><span class="ti">🏈</span><span>NFL</span></button>
+  <button data-tab="Stats"><span class="ti">📊</span><span>Edge?</span></button>
+  <button data-tab="Settings"><span class="ti">🔔</span><span>Alerts</span></button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>
