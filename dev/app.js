@@ -378,7 +378,9 @@ async function alertsOff() {
 async function fetchData() {
   const token = localStorage.getItem(NS + "token");
   if (!token) {   // friends: the public copy, no key needed
-    const p = await fetch(`${PUBLIC_URL}?t=${Date.now()}`, { cache: "no-store" });
+    let p = await fetch(`https://api.github.com/repos/michaelzelnick/picks-app/contents/app_data.json?ref=data&t=${Date.now()}`,
+      { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }).catch(() => null);
+    if (!p || !p.ok) p = await fetch(`${PUBLIC_URL}?t=${Date.now()}`, { cache: "no-store" });   // backup if GitHub's limit is hit
     if (!p.ok) throw new Error(p.status === 404 ? "The picks aren't shared yet." : `Couldn't load picks (${p.status}). Try again in a minute.`);
     return p.json();
   }
@@ -392,6 +394,7 @@ async function fetchData() {
 }
 
 async function refresh() {
+  lastRefresh = Date.now();
   const btn = $("#refresh"); btn.classList.add("spin");
   try {
     if (location.search.includes("demo")) DATA = await (await fetch("demo.json", { cache: "no-store" })).json();
@@ -469,10 +472,15 @@ document.querySelector("#pills").addEventListener("click", (e) => {
 });
 $("#refresh").addEventListener("click", refresh);
 // Coming back to the app after a while: grab the newest data.
-let hiddenAt = 0;
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) hiddenAt = Date.now(); else if (Date.now() - hiddenAt > 60000) refresh();
-});
+// Every time the app comes back on screen, grab the newest picks (at most once every 15 seconds).
+let lastRefresh = 0;
+function freshen() {
+  if (document.hidden || Date.now() - lastRefresh < 15000) return;
+  refresh();
+}
+document.addEventListener("visibilitychange", freshen);
+window.addEventListener("pageshow", freshen);
+window.addEventListener("focus", freshen);
 
 // Start instantly from the last saved copy, then refresh in the background.
 try { Object.assign(state, JSON.parse(localStorage.getItem(NS + "ui") || "{}")); } catch (e) { /* ignore */ }
