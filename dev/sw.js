@@ -1,7 +1,7 @@
 // Keeps the app's own files on the phone so it opens instantly, even with bad signal.
 // Picks data is never stored here (the app saves the last copy itself).
 // Bump VERSION whenever the app's files change, so phones pick up the new version.
-const VERSION = "dev-2";
+const VERSION = "dev-3";
 const FILES = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
