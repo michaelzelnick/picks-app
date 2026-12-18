@@ -297,6 +297,12 @@ function tdView(sport, b) {
   return h + note("The model needs to beat DK's accuracy over a few hundred players before this means anything. <b>$10 on each</b> is paper profit at DK's price.");
 }
 
+function mlbView() {
+  return `<div class="panel hl" style="text-align:center;padding:36px 18px">
+    <div style="font-size:3rem">⚾</div><h2 style="margin:8px 0 4px">Coming soon</h2>
+    <p class="muted small">MLB picks are on the way for the 2027 season. The model is being built and tested on past seasons first, and it only goes live once it holds up against the books.</p></div>`;
+}
+
 function statsView() {
   let h = `<p class="small muted">Error gap = how many points further off the model is than the books, on average. Below 0 means the model is beating the books. That's the main signal; pick records mean little under ~150 picks. Break-even on picks is 52.4%.</p><div class="two">`;
   for (const sport of ["NBA", "NFL"]) {
@@ -413,7 +419,7 @@ function render(msg = "") {
   const tab = state.tab;
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   $("#title").classList.toggle("dev", DEV);
-  $("#title").textContent = tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : "🏈 NFL";
+  $("#title").textContent = tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : tab === "MLB" ? "⚾ MLB" : "🏈 NFL";
   $("#updated").textContent = DATA ? `Picks as of ${fmtBuilt(DATA.built)}` + (lastChecked ? ` · checked ${new Date(lastChecked).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "") : "";
   const pills = $("#pills");
   if (SECTIONS[tab]) {
@@ -425,6 +431,7 @@ function render(msg = "") {
   else {
     if (msg) h += `<div class="banner warn">${esc(msg)}</div>`;
     if (tab === "Stats") h += statsView();
+    else if (tab === "MLB") h += mlbView();
     else {
       const b = DATA.sports[tab]; const v = state.view[tab];
       if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
@@ -485,7 +492,7 @@ window.addEventListener("focus", freshen);
 
 // Start instantly from the last saved copy, then refresh in the background.
 try { Object.assign(state, JSON.parse(localStorage.getItem(NS + "ui") || "{}")); } catch (e) { /* ignore */ }
-if (!["NBA", "NFL", "Stats", "Settings"].includes(state.tab)) state.tab = "NBA";
+if (!["NBA", "NFL", "MLB", "Stats", "Settings"].includes(state.tab)) state.tab = "NBA";
 try { DATA = JSON.parse(localStorage.getItem(NS + "cache") || "null"); } catch (e) { DATA = null; }
 if (DATA && state.tab === "Settings") state.tab = "NBA";
 if (location.hash === "#admin" && !isAdmin()) state.tab = "Settings";
