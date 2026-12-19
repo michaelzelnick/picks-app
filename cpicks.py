@@ -1,0 +1,277 @@
+"""Claude's own paper picks: board, lock, grade, stats.
+
+Paper only. Plain Python (no pip installs). Data file: claude_picks.json next to this script.
+
+  python cpicks.py board [nba|nfl]        upcoming games with DraftKings lines + injuries
+  python cpicks.py pick  '<json>'         lock one pick at the DK price ESPN shows right now
+  python cpicks.py grade                  grade finished picks, record DK closing line
+  python cpicks.py stats                  record, units, ROI with luck range
+
+pick json: {"sport":"nba","event":"401910145","market":"spread|total|ml",
+            "side":"home|away|over|under","reason":"...","confidence":55}
+Rules enforced here (so the test stays honest):
+  - the game must not have started (ESPN state "pre", and tip in the future)
+  - line and price are taken from ESPN's DraftKings feed at lock time, never typed in
+  - at most MAX_PER_DAY picks per sport per Eastern-time day, 1 unit each
+  - a pick can never be edited or deleted once locked
+"""
+import json, math, os, sys, urllib.request
+from datetime import datetime, timedelta, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(HERE, "claude_picks.json")
+MAX_PER_DAY = 3
+PATHS = {"nba": "basketball/nba", "nfl": "football/nfl"}
+ET = timezone(timedelta(hours=-5))  # good enough for "which day"; DST shift only moves the cutoff by an hour
+
+
+def et_now():
+    # US Eastern with daylight saving (2nd Sun Mar - 1st Sun Nov)
+    now = datetime.now(timezone.utc)
+    y = now.year
+    mar = datetime(y, 3, 8, 7, tzinfo=timezone.utc); mar += timedelta(days=(6 - mar.weekday()) % 7)
+    nov = datetime(y, 11, 1, 6, tzinfo=timezone.utc); nov += timedelta(days=(6 - nov.weekday()) % 7)
+    off = -4 if mar <= now < nov else -5
+    return now.astimezone(timezone(timedelta(hours=off)))
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def scoreboard(sport, day):
+    return get(f"https://site.api.espn.com/apis/site/v2/sports/{PATHS[sport]}/scoreboard?dates={day:%Y%m%d}")
+
+
+def summary(sport, event):
+    return get(f"https://site.api.espn.com/apis/site/v2/sports/{PATHS[sport]}/summary?event={event}")
+
+
+def load():
+    if os.path.exists(DATA):
+        with open(DATA) as f:
+            return json.load(f)
+    return {"about": "Claude's own paper picks (no real money). 1 unit each at the DraftKings price ESPN showed when locked.",
+            "picks": []}
+
+
+def save(d):
+    d["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    d["stats"] = stats(d["picks"])
+    with open(DATA, "w") as f:
+        json.dump(d, f, indent=1)
+
+
+def dk(summ):
+    for p in summ.get("pickcenter") or []:
+        if (p.get("provider") or {}).get("name", "").lower().startswith("draftkings"):
+            return p
+    return None
+
+
+def teams(summ):
+    comp = summ["header"]["competitions"][0]
+    out = {}
+    for c in comp["competitors"]:
+        out[c["homeAway"]] = {"abbr": c["team"]["abbreviation"], "name": c["team"]["displayName"],
+                              "score": c.get("score"),
+                              "record": next((r.get("summary") for r in c.get("record", []) if r.get("type") in ("total", None)), None)}
+    return comp, out
+
+
+def market_of(p):
+    """DK numbers in one flat dict. spread = home team's line (e.g. +3.5 means home gets 3.5)."""
+    if not p:
+        return None
+    h, a = p.get("homeTeamOdds") or {}, p.get("awayTeamOdds") or {}
+    spread = p.get("spread")
+    # ESPN's 'spread' is the home line; check sign against 'favorite' flag
+    if spread is not None and h.get("favorite") and spread > 0:
+        spread = -spread
+    if spread is not None and a.get("favorite") and spread < 0:
+        spread = -spread
+    return {"home_spread": spread, "home_spread_odds": h.get("spreadOdds"), "away_spread_odds": a.get("spreadOdds"),
+            "total": p.get("overUnder"), "over_odds": p.get("overOdds"), "under_odds": p.get("underOdds"),
+            "home_ml": h.get("moneyLine"), "away_ml": a.get("moneyLine"), "details": p.get("details")}
+
+
+def fmt(x):
+    return "" if x is None else (f"+{x:g}" if x > 0 else f"{x:g}")
+
+
+# ---------------------------------------------------------------- board
+def board(sports):
+    today = et_now().date()
+    for sport in sports:
+        days = [today + timedelta(days=i) for i in range(2 if sport == "nba" else 5)]
+        for day in days:
+            try:
+                sb = scoreboard(sport, day)
+            except Exception as e:
+                print(f"[{sport}] scoreboard error {e}"); continue
+            for ev in sb.get("events", []):
+                comp = ev["competitions"][0]
+                if comp["status"]["type"]["state"] != "pre":
+                    continue
+                if sport == "nba" and day != today:
+                    continue  # NBA: today only (lines for tomorrow usually not up)
+                try:
+                    s = summary(sport, ev["id"])
+                except Exception as e:
+                    print(f"{ev['id']} summary error {e}"); continue
+                _, t = teams(s)
+                m = market_of(dk(s))
+                tip = datetime.fromisoformat(ev["date"].replace("Z", "+00:00")).astimezone(et_now().tzinfo)
+                print(f"\n[{sport.upper()} {ev['id']}] {t['away']['abbr']} ({t['away']['record']}) @ "
+                      f"{t['home']['abbr']} ({t['home']['record']})  tip {tip:%a %b %d %I:%M %p} ET")
+                if m:
+                    print(f"  DK: {t['home']['abbr']} {fmt(m['home_spread'])} ({fmt(m['home_spread_odds'])}) / "
+                          f"{t['away']['abbr']} {fmt(-m['home_spread'] if m['home_spread'] is not None else None)} ({fmt(m['away_spread_odds'])})"
+                          f"   total {m['total']} (o {fmt(m['over_odds'])} / u {fmt(m['under_odds'])})"
+                          f"   ML {t['home']['abbr']} {fmt(m['home_ml'])} / {t['away']['abbr']} {fmt(m['away_ml'])}")
+                else:
+                    print("  DK: no line yet (can't pick this game until one is posted)")
+                pr = s.get("predictor") or {}
+                if pr.get("homeTeam"):
+                    print(f"  ESPN BPI win%: home {pr['homeTeam'].get('gameProjection')} / away {pr['awayTeam'].get('gameProjection')}")
+                for side in s.get("injuries") or []:
+                    ab = side["team"]["abbreviation"]
+                    inj = [f"{i['athlete']['displayName']} ({i['athlete'].get('position', {}).get('abbreviation', '')}) "
+                           f"{(i.get('details') or {}).get('fantasyStatus', {}).get('abbreviation') or i.get('status')}"
+                           for i in side.get("injuries", [])]
+                    if inj:
+                        print(f"  inj {ab}: " + "; ".join(inj))
+
+
+# ---------------------------------------------------------------- pick
+def price_for(m, market, side):
+    if market == "spread":
+        line = m["home_spread"] if side == "home" else -m["home_spread"]
+        return line, m["home_spread_odds" if side == "home" else "away_spread_odds"]
+    if market == "total":
+        return m["total"], m["over_odds" if side == "over" else "under_odds"]
+    if market == "ml":
+        return None, m["home_ml" if side == "home" else "away_ml"]
+    raise ValueError("market must be spread, total or ml")
+
+
+def pick(arg):
+    p = json.loads(arg)
+    sport, event, market, side = p["sport"].lower(), str(p["event"]), p["market"].lower(), p["side"].lower()
+    ok_sides = {"spread": ("home", "away"), "ml": ("home", "away"), "total": ("over", "under")}
+    if side not in ok_sides.get(market, ()):
+        sys.exit(f"bad side {side} for {market}")
+    if not p.get("reason"):
+        sys.exit("reason required")
+    d = load()
+    day = et_now().strftime("%Y-%m-%d")
+    if any(x["event"] == event and x["market"] == market for x in d["picks"]):
+        sys.exit("already have a pick in this game and market")
+    if sum(1 for x in d["picks"] if x["sport"] == sport and x["day"] == day) >= MAX_PER_DAY:
+        sys.exit(f"already {MAX_PER_DAY} {sport} picks today")
+    s = summary(sport, event)
+    comp, t = teams(s)
+    state = comp["status"]["type"]["state"]
+    tip = datetime.fromisoformat(comp["date"].replace("Z", "+00:00"))
+    if state != "pre" or tip <= datetime.now(timezone.utc):
+        sys.exit(f"game already started ({state}); not allowed")
+    m = market_of(dk(s))
+    if not m:
+        sys.exit("no DraftKings line on ESPN yet")
+    line, odds = price_for(m, market, side)
+    if odds is None or (market != "ml" and line is None):
+        sys.exit("DK price missing for that market")
+    team = t[side]["abbr"] if side in ("home", "away") else None
+    label = {"spread": f"{team} {fmt(line)}", "ml": f"{team} ML", "total": f"{side.title()} {line:g}"}[market]
+    rec = {"id": f"{event}-{market}", "sport": sport, "event": event, "day": day,
+           "game": f"{t['away']['abbr']} @ {t['home']['abbr']}", "tip": comp["date"],
+           "market": market, "side": side, "pick": label, "line": line, "odds": odds, "units": 1,
+           "confidence": p.get("confidence"), "reason": p["reason"][:600],
+           "locked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "result": None, "profit": None, "close_line": None, "close_odds": None, "final": None}
+    d["picks"].append(rec)
+    save(d)
+    print(f"LOCKED {sport.upper()} {rec['game']}: {label} ({fmt(odds)})")
+
+
+# ---------------------------------------------------------------- grade
+def payout(odds):
+    return odds / 100 if odds > 0 else 100 / -odds
+
+
+def grade():
+    d = load()
+    n = 0
+    for x in d["picks"]:
+        if x["result"]:
+            continue
+        try:
+            s = summary(x["sport"], x["event"])
+        except Exception as e:
+            print(f"{x['id']} error {e}"); continue
+        comp, t = teams(s)
+        st = comp["status"]["type"]
+        m = market_of(dk(s)) if st.get("state") != "pre" else None
+        if m:  # after tip ESPN's pickcenter holds DK's closing line
+            cl, co = price_for(m, x["market"], x["side"])
+            x["close_line"], x["close_odds"] = cl, co
+        if st.get("name") in ("STATUS_POSTPONED", "STATUS_CANCELED"):
+            x["result"], x["profit"] = "void", 0.0; n += 1; continue
+        if not st.get("completed"):
+            continue
+        hs, as_ = float(t["home"]["score"]), float(t["away"]["score"])
+        x["final"] = f"{t['away']['abbr']} {as_:g} - {t['home']['abbr']} {hs:g}"
+        if x["market"] == "spread":
+            mine, theirs = (hs, as_) if x["side"] == "home" else (as_, hs)
+            v = mine + x["line"] - theirs
+        elif x["market"] == "ml":
+            mine, theirs = (hs, as_) if x["side"] == "home" else (as_, hs)
+            v = mine - theirs
+        else:
+            v = (hs + as_ - x["line"]) * (1 if x["side"] == "over" else -1)
+        x["result"] = "win" if v > 0 else ("loss" if v < 0 else "push")
+        x["profit"] = round(payout(x["odds"]) if v > 0 else (-1.0 if v < 0 else 0.0), 3)
+        n += 1
+    save(d)
+    print(f"graded {n}")
+
+
+# ---------------------------------------------------------------- stats
+def clv_points(x):
+    """Points of line value vs DK close (positive = beat the close). Spreads/totals only."""
+    if x["close_line"] is None or x["market"] == "ml":
+        return None
+    diff = x["line"] - x["close_line"]
+    return diff if (x["market"] == "spread" or x["side"] == "under") else -diff
+
+
+def stats(picks):
+    out = {}
+    for key in ("all", "nba", "nfl"):
+        g = [x for x in picks if x["result"] in ("win", "loss", "push") and (key == "all" or x["sport"] == key)]
+        w = sum(x["result"] == "win" for x in g); l = sum(x["result"] == "loss" for x in g); pu = sum(x["result"] == "push" for x in g)
+        u = sum(x["profit"] for x in g)
+        n = len(g)
+        roi = u / n if n else 0.0
+        sd = (sum((x["profit"] - roi) ** 2 for x in g) / (n - 1)) ** 0.5 if n > 1 else 0.0
+        se = sd / math.sqrt(n) if n else 0.0
+        c = [v for v in (clv_points(x) for x in picks if key == "all" or x["sport"] == key) if v is not None]
+        out[key] = {"n": n, "w": w, "l": l, "p": pu, "units": round(u, 2), "roi": round(roi * 100, 1),
+                    "luck": round(2 * se * 100, 1), "win_pct": round(100 * w / (w + l), 1) if w + l else None,
+                    "clv_n": len(c), "clv_avg": round(sum(c) / len(c), 2) if c else None,
+                    "beat_close": sum(v > 0 for v in c), "pending": sum(1 for x in picks if not x["result"] and (key == "all" or x["sport"] == key))}
+    return out
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "stats"
+    if cmd == "board":
+        board([sys.argv[2]] if len(sys.argv) > 2 else ["nba", "nfl"])
+    elif cmd == "pick":
+        pick(sys.argv[2])
+    elif cmd == "grade":
+        grade()
+    else:
+        print(json.dumps(stats(load()["picks"]), indent=1))

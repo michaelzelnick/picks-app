@@ -1,0 +1,49 @@
+{
+ "about": "Claude's own paper picks (no real money). 1 unit each at the DraftKings price ESPN showed when locked.",
+ "picks": [],
+ "updated": "2026-12-19T03:48:25Z",
+ "stats": {
+  "all": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "p": 0,
+   "units": 0,
+   "roi": 0.0,
+   "luck": 0.0,
+   "win_pct": null,
+   "clv_n": 0,
+   "clv_avg": null,
+   "beat_close": 0,
+   "pending": 0
+  },
+  "nba": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "p": 0,
+   "units": 0,
+   "roi": 0.0,
+   "luck": 0.0,
+   "win_pct": null,
+   "clv_n": 0,
+   "clv_avg": null,
+   "beat_close": 0,
+   "pending": 0
+  },
+  "nfl": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "p": 0,
+   "units": 0,
+   "roi": 0.0,
+   "luck": 0.0,
+   "win_pct": null,
+   "clv_n": 0,
+   "clv_avg": null,
+   "beat_close": 0,
+   "pending": 0
+  }
+ }
+}
