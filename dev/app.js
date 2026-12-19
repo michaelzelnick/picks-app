@@ -420,11 +420,15 @@ function unitStats(items) {   // items: [{result, profit}]
   return { n, w, l, p, units: u, roi: roi * 100, luck: n ? (200 * sd) / Math.sqrt(n) : 0, rec: n ? `${w}–${l}` + (p ? `–${p}` : "") : "—" };
 }
 function claudeView(sport, b) {
-  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude picks up to 3 games a day on its own (no peeking at the model), locks each one before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
+  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude bets its own 100u paper bankroll: it picks games on its own (no peeking at the model), sizes each bet, may add small parlays, locks everything before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
   if (!CLAUDE) return h + `<p class="muted">No picks file yet. The first picks appear after Claude's first daily run.</p>`;
   const key = sport.toLowerCase();
-  const mine = CLAUDE.picks.filter((x) => x.sport === key);
-  const c = unitStats(mine), all = unitStats(CLAUDE.picks);
+  const mine = CLAUDE.picks.filter((x) => x.sport === key || (x.type === "parlay" && x.legs.some((l) => l.sport === key)));
+  // Pick quality = singles at a flat 1u. Bankroll = real stakes, parlays included.
+  const flat = (list) => list.filter((x) => (x.type || "single") === "single").map((x) => ({ result: x.result, profit: x.flat ?? x.profit }));
+  const c = unitStats(flat(mine.filter((x) => x.sport === key))), all = unitStats(flat(CLAUDE.picks));
+  const real = CLAUDE.picks.reduce((a, x) => a + (x.profit || 0), 0);
+  const parl = CLAUDE.picks.filter((x) => x.type === "parlay" && x.result);
   // The model over the same days, at the prices it logged (−110 when no price is shown).
   const start = CLAUDE.picks.length ? CLAUDE.picks.map((x) => x.day).sort()[0] : "9999";
   const modelPicks = graded(b.picks).filter((x) => String(x.date).slice(0, 10) >= start).map((x) => {
@@ -433,26 +437,29 @@ function claudeView(sport, b) {
   });
   const mod = unitStats(modelPicks);
   const roiTxt = (s) => (s.n ? `${sgn(s.roi, 1)}% ROI ± ${s.luck.toFixed(0)}` : "no graded picks yet");
+  const atRisk = CLAUDE.picks.filter((x) => !x.result).reduce((a, x) => a + x.units, 0);
   h += `<div class="tiles">` +
-    tile(`Claude ${sport}`, c.rec, `${sgn(c.units, 2)} u · ${roiTxt(c)}`) +
+    tile("Claude's bankroll", `${(CLAUDE_BANKROLL + real).toFixed(1)}u`, `started at ${CLAUDE_BANKROLL}u${atRisk ? ` · ${atRisk.toFixed(1)}u riding now` : ""}`) +
+    tile(`Claude ${sport} singles`, c.rec, `${sgn(c.units, 2)} u at 1u each · ${roiTxt(c)}`) +
     tile(`Model ${sport}, same days`, mod.rec, `${sgn(mod.units, 2)} u · ${roiTxt(mod)}`) +
-    tile("Claude, all sports", all.rec, `${sgn(all.units, 2)} u · ${roiTxt(all)}`) +
-    tile("Claude's bankroll", `${(CLAUDE_BANKROLL + all.units).toFixed(1)}u`, `started at ${CLAUDE_BANKROLL}u, 1u flat per pick`);
+    tile("Claude singles, all sports", all.rec, `${sgn(all.units, 2)} u at 1u each · ${roiTxt(all)}`) +
+    (parl.length ? tile("Parlays", `${parl.filter((x) => x.result === "win").length}–${parl.filter((x) => x.result === "loss").length}`, `${sgn(parl.reduce((a, x) => a + x.profit, 0), 2)} u`) : "");
   const st = (CLAUDE.stats || {})[key];
   if (st && st.clv_n) (h += tile("Beat the closing line", `${st.beat_close}/${st.clv_n}`, `avg ${sgn(st.clv_avg, 2)} pts vs DK close`));
-  h += `</div>` + note("<b>± luck range</b> = how far ROI could swing from luck alone (about 95% of the time). Until the range stops crossing 0, the record could be pure luck. Break-even at −110 is 52.4%. <b>Beat the closing line</b> = did Claude get a better number than where DK closed? Pros treat that as the best early sign of real skill.");
+  h += `</div>` + note("<b>Bankroll</b> counts Claude's real bet sizes and parlays. The <b>singles</b> tiles count every single as 1u, so they judge pick quality on its own, the same way as the model. <b>± luck range</b> = how far ROI could swing from luck alone (about 95% of the time). Until the range stops crossing 0, the record could be pure luck. Break-even at −110 is 52.4%. <b>Beat the closing line</b> = did Claude get a better number than where DK closed? Pros treat that as the best early sign of real skill.");
   const open = mine.filter((x) => !x.result).sort((a, z) => (a.tip < z.tip ? -1 : 1));
   const tipTxt = (x) => new Date(x.tip).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
   const card = (x, done) => `<div class="card ${done ? "done " + x.result : ""}"><div class="card-top"><span>${esc(x.game)} · ${esc(tipTxt(x))}</span>` +
     (done ? (x.result === "win" ? `<span class="res win">✅ WON</span>` : x.result === "loss" ? `<span class="res loss">❌ LOST</span>` : `<span class="res">➖ ${esc(x.result.toUpperCase())}</span>`) : `<span>Locked</span>`) + `</div>` +
     (done && x.final ? `<div class="card-score"><b>${esc(x.final)}</b><span>Final</span></div>` : "") +
-    `<div class="card-mid"><div><div class="card-pick">${esc(x.pick)}</div><div class="card-price">${esc(amer(x.odds))}${x.close_line != null && x.market !== "ml" ? ` · DK closed ${esc(x.close_line)}` : ""}</div></div>` +
+    `<div class="card-mid"><div><div class="card-pick">${esc(x.type === "parlay" ? `${x.legs.length}-leg parlay` : x.pick)}</div><div class="card-price">${esc(amer(x.odds))} · ${esc(x.units)}u${done && x.profit != null ? ` · ${sgn(x.profit, 2)}u` : ""}${x.close_line != null && x.market !== "ml" ? ` · DK closed ${esc(x.close_line)}` : ""}</div></div>` +
     (x.confidence ? `<div class="card-pct">${esc(x.confidence)}%<span>Claude's %</span></div>` : "") + `</div>` +
+    (x.type === "parlay" ? `<p class="small" style="margin:6px 0 0">${x.legs.map((l) => `${l.result === "win" ? "✅" : l.result === "loss" ? "❌" : l.result ? "➖" : "•"} ${esc(l.game)}: ${esc(l.pick)} (${esc(amer(l.odds))})`).join("<br>")}</p>` : "") +
     `<p class="small" style="margin:6px 0 0">${esc(x.reason)}</p></div>`;
   h += `<h2>Open picks (${open.length})</h2>` + (open.length ? `<div class="cards">${open.map((x) => card(x, false)).join("")}</div>` : `<p class="muted">No open picks right now.</p>`);
   const done = mine.filter((x) => x.result).sort((a, z) => (a.tip < z.tip ? 1 : -1));
   if (done.length) h += `<h2>Graded (${done.length})</h2><div class="cards">${done.slice(0, 15).map((x) => card(x, true)).join("")}</div>` +
-    (done.length > 15 ? table(done.slice(15).map((x) => ({ Day: md(x.day), Game: x.game, Pick: x.pick, Price: amer(x.odds), Result: RESULT[x.result] || x.result, Units: sgn(x.profit, 2) }))) : "");
+    (done.length > 15 ? table(done.slice(15).map((x) => ({ Day: md(x.day), Game: x.game, Pick: x.pick, Price: amer(x.odds), Stake: x.units + "u", Result: RESULT[x.result] || x.result, Units: sgn(x.profit, 2) }))) : "");
   if (CLAUDE.updated) h += note(`Claude's file updated ${new Date(CLAUDE.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET.`);
   return h;
 }
