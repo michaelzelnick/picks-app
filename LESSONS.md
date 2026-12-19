@@ -20,5 +20,12 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-19 evening: no new grades (Boise still pending). Tried a new method: compare Barttorvik T-Rank game
+  projections (WebFetch works; curl to barttorvik.com is blocked) against DK and bet the gaps of 2-6 pts with no
+  injury news. 4 small CBB spreads (SDSU +5.5, GW -6.5, Tulsa +12.5, Washington +7.5; 2.25u total). Track this
+  "T-Rank gap" bucket separately; note in 3 of the gaps the line had moved toward T-Rank, in SDSU's it moved away.
+  Passed NBA (all 4 lines had already moved on news: DEN -2.5 to -7.5 on Luka out), NHL, CHI-BUF (total jumped
+  51.5 to 56.5, didn't fade it), TTU-MIA (line back to 7.5 after Castellanos TRO). Web search returns stale
+  news; ESPN summary API (lastFiveGames, pickcenter open/close, injuries) and Rotowire lineups page were best.
 - 2026-12-19 (set up by the thread session): Iowa +3.5 (1.5u, -108) won outright: +1.39u, closed +3.5 (no
   CLV either way). Boise +17.5 (0.75u) pending, closed +19.5 (-2.0 pts CLV). Bankroll 101.39u.
