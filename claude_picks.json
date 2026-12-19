@@ -14,16 +14,16 @@
    "pick": "IOWA +3.5",
    "line": 3.5,
    "odds": -108.0,
-   "result": null,
-   "close_line": null,
-   "close_odds": null,
-   "final": null,
+   "result": "win",
+   "close_line": 3.5,
+   "close_odds": -112.0,
+   "final": "IOWA 25 - TENN 24",
    "units": 1.5,
    "confidence": 55,
    "reason": "CFP R1. Line fell from TENN -4.5 (Circa, Dec 16) to -3.5 even though most public previews (VSiN, Covers) pick Tennessee, so the money has come on Iowa. Tennessee QB George MacIntyre ranks ~128th in EPA per dropback and UT has the lowest yards/play of any CFP team but Texas; Iowa defense is top-5 opponent-adjusted (BCFToys) and allows ~2.5 ypc. With a 36.5 total (lowest in CFP history), 3.5 points is a big chunk of the margin, and a FG loss still covers.",
    "locked_at": "2026-12-19T15:22:48Z",
-   "profit": null,
-   "flat": null
+   "profit": 1.389,
+   "flat": 0.926
   },
   {
    "id": "401874297-spread",
@@ -39,8 +39,8 @@
    "line": 17.5,
    "odds": -108.0,
    "result": null,
-   "close_line": null,
-   "close_odds": null,
+   "close_line": 19.5,
+   "close_odds": -115.0,
    "final": null,
    "units": 0.75,
    "confidence": 53,
@@ -50,22 +50,22 @@
    "flat": null
   }
  ],
- "updated": "2026-12-19T15:22:48Z",
+ "updated": "2026-12-19T20:44:45Z",
  "stats": {
   "all": {
-   "n": 0,
-   "w": 0,
+   "n": 1,
+   "w": 1,
    "l": 0,
    "p": 0,
-   "units": 0,
-   "roi": 0.0,
+   "units": 0.93,
+   "roi": 92.6,
    "luck": 0.0,
-   "win_pct": null,
-   "clv_n": 0,
-   "clv_avg": null,
+   "win_pct": 100.0,
+   "clv_n": 2,
+   "clv_avg": -1.0,
    "beat_close": 0,
-   "pending": 2,
-   "real_units": 0
+   "pending": 1,
+   "real_units": 1.39
   },
   "nba": {
    "n": 0,
@@ -98,19 +98,19 @@
    "real_units": 0
   },
   "cfb": {
-   "n": 0,
-   "w": 0,
+   "n": 1,
+   "w": 1,
    "l": 0,
    "p": 0,
-   "units": 0,
-   "roi": 0.0,
+   "units": 0.93,
+   "roi": 92.6,
    "luck": 0.0,
-   "win_pct": null,
-   "clv_n": 0,
-   "clv_avg": null,
+   "win_pct": 100.0,
+   "clv_n": 2,
+   "clv_avg": -1.0,
    "beat_close": 0,
-   "pending": 2,
-   "real_units": 0
+   "pending": 1,
+   "real_units": 1.39
   },
   "cbb": {
    "n": 0,
@@ -142,7 +142,19 @@
    "pending": 0,
    "real_units": 0
   },
-  "bankroll": 100.0,
+  "bankroll": 101.39,
+  "props": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "units": 0
+  },
+  "others": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "units": 0
+  },
   "parlays": {
    "n": 0,
    "w": 0,

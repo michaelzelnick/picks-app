@@ -12,6 +12,7 @@ Paper only. Plain Python (no pip installs). Data file: claude_picks.json next to
   python cpicks.py settle '<json>'        settle an "other" bet after its game is final: {"id":..,"result":"win|loss|push|void","note":".."}
   python cpicks.py grade                  grade finished picks, record DK closing line
   python cpicks.py stats                  record, units, ROI with luck range
+  python cpicks.py review                 breakdowns to learn from (by sport, bet type, side, size, confidence, CLV)
 
 pick json: {"sport":"nba","event":"401910145","market":"spread|total|ml",
             "side":"home|away|over|under","reason":"...","confidence":55,"units":1}
@@ -568,6 +569,35 @@ def stats(picks):
     return out
 
 
+def review():
+    picks = load()["picks"]
+    done = [x for x in picks if x["result"] in ("win", "loss", "push")]
+    def line(name, g):
+        if not g:
+            return
+        w = sum(x["result"] == "win" for x in g); l = sum(x["result"] == "loss" for x in g)
+        u = sum(x["profit"] for x in g); risk = sum(x["units"] for x in g)
+        c = [v for v in (clv_points(x) for x in g if x.get("type", "single") == "single") if v is not None]
+        clv = f"  CLV avg {sum(c) / len(c):+.2f} pts over {len(c)}" if c else ""
+        print(f"  {name:28s} {w}-{l}  {u:+.2f}u on {risk:.1f}u risked{clv}")
+    def bucket(title, key):
+        print(title)
+        for k in sorted({key(x) for x in done}, key=str):
+            line(str(k), [x for x in done if key(x) == k])
+    print(f"{len(done)} graded bets (under ~100 per group, treat every split as noise)")
+    bucket("By sport", lambda x: x["sport"])
+    bucket("By bet type", lambda x: x.get("type", "single") + ("" if x.get("type", "single") != "single" else "/" + x["market"]))
+    bucket("Favorite vs underdog (singles)", lambda x: "n/a" if x.get("type", "single") != "single" else
+           ("over" if x["side"] == "over" else "under" if x["side"] == "under" else "dog" if (x["line"] or 0) > 0 or x["odds"] > 0 else "favorite"))
+    bucket("By stake", lambda x: "under 1u" if x["units"] < 1 else "1u" if x["units"] == 1 else "over 1u")
+    bucket("By confidence", lambda x: "none" if not x.get("confidence") else f"{int(x['confidence']) // 5 * 5}-{int(x['confidence']) // 5 * 5 + 4}%")
+    c = [(x["pick"], clv_points(x)) for x in picks if x.get("type", "single") == "single" and clv_points(x) is not None]
+    if c:
+        print("Line value vs DK close, newest last:")
+        for nm, v in c[-10:]:
+            print(f"  {nm:28s} {v:+.1f} pts")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "stats"
     if cmd == "board":
@@ -580,6 +610,8 @@ if __name__ == "__main__":
         {"prop": prop, "other": other, "settle": settle}[cmd](sys.argv[2])
     elif cmd == "parlay":
         parlay(sys.argv[2])
+    elif cmd == "review":
+        review()
     elif cmd == "grade":
         grade()
     else:

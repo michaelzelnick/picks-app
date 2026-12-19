@@ -42,8 +42,9 @@ toward any outcome of the experiment.
 
 ## Steps
 1. `cd` into the picks-app repo, `git fetch origin && git checkout claude/picks && git pull`.
-2. `python3 cpicks.py grade`, then settle any finished "other" bets, then `python3 cpicks.py stats`. Look at your own graded picks (claude_picks.json):
-   what kinds of picks are working and which aren't. Learn, but don't chase a small sample.
+2. `python3 cpicks.py grade`, then settle any finished "other" bets, then `python3 cpicks.py stats` and
+   `python3 cpicks.py review`. Read LESSONS.md, then add a dated Log entry for newly graded bets (why they
+   won or lost, CLV). Follow its "Working rules"; only add a rule when it has real sample size (see the file).
 3. `python3 cpicks.py board` (or one sport: `board nba|nfl|cfb|nhl|cbb`). cbb prints a one-line list of every
    D-I game; run `python3 cpicks.py game cbb <id>` for details on the ones you study. Only games with a DK
    line can be picked. College hoops has 50-100+ games a day and the books price small schools less
@@ -78,6 +79,6 @@ toward any outcome of the experiment.
      Settle it in a later run, once the game is final, with the deciding fact:
      `python3 cpicks.py settle '{"id":"<id>","result":"win","note":"MIA scored 38"}'`. Be strict and honest.
    Parlay: `python3 cpicks.py parlay '{"legs":[{"sport":"nba","event":"<id>","market":"ml","side":"home"},{...}],"units":0.25,"confidence":30,"reason":"..."}'`
-7. Save: `git add claude_picks.json && git commit -m "Claude picks <date> <morning|evening>" && git push origin claude/picks`
+7. Save: `git add claude_picks.json LESSONS.md && git commit -m "Claude picks <date> <morning|evening>" && git push origin claude/picks`
    (if the push is rejected, `git pull --rebase` and push again). Even with no new picks, commit the grading.
 8. End with a short summary: picks made (with price), grading results, running record.
