@@ -7,6 +7,9 @@ Paper only. Plain Python (no pip installs). Data file: claude_picks.json next to
   python cpicks.py game <sport> <event>   full detail for one game
   python cpicks.py pick  '<json>'         lock one pick at the DK price ESPN shows right now
   python cpicks.py parlay '<json>'        lock a 2-4 leg parlay (different games), up to 2 per day
+  python cpicks.py prop  '<json>'         lock a player prop (price you found on DK; auto-graded from ESPN box score)
+  python cpicks.py other '<json>'         lock any other DK bet (team totals, halves, alt lines...); settle it yourself
+  python cpicks.py settle '<json>'        settle an "other" bet after its game is final: {"id":..,"result":"win|loss|push|void","note":".."}
   python cpicks.py grade                  grade finished picks, record DK closing line
   python cpicks.py stats                  record, units, ROI with luck range
 
@@ -31,6 +34,21 @@ DATA = os.path.join(HERE, "claude_picks.json")
 MAX_PER_DAY = 5          # singles per sport per ET day
 MAX_PARLAYS_PER_DAY = 2
 MIN_UNITS, MAX_UNITS = 0.1, 5.0
+MAX_EXTRAS_PER_DAY = 8   # props + other bets, all sports together
+# Player prop stats, computed from ESPN box score fields (see box_stats)
+PROP_STATS = {
+    "points": ["points"], "rebounds": ["rebounds"], "assists": ["assists"], "threes": ["threes"],
+    "steals": ["steals"], "blocks": ["blocks"], "turnovers": ["turnovers"],
+    "pra": ["points", "rebounds", "assists"], "pr": ["points", "rebounds"], "pa": ["points", "assists"],
+    "ra": ["rebounds", "assists"], "stocks": ["steals", "blocks"],
+    "pass_yds": ["passingYards"], "pass_tds": ["passingTouchdowns"], "pass_att": ["passingAttempts"],
+    "completions": ["completions"], "interceptions_thrown": ["interceptions_thrown"],
+    "rush_yds": ["rushingYards"], "rush_att": ["rushingAttempts"], "rec_yds": ["receivingYards"],
+    "receptions": ["receptions"], "rush_rec_yds": ["rushingYards", "receivingYards"],
+    "pass_rush_yds": ["passingYards", "rushingYards"], "anytime_td": ["scoring_tds"], "tackles_assists": ["totalTackles"],
+    "sacks": ["sacks"], "goals": ["goals"], "hockey_assists": ["assists"], "hockey_points": ["goals", "assists"],
+    "shots_on_goal": ["shotsTotal"], "blocked_shots": ["blockedShots"], "saves": ["saves"],
+}
 BANKROLL = 100.0
 PATHS = {"nba": "basketball/nba", "nfl": "football/nfl", "cfb": "football/college-football",
          "cbb": "basketball/mens-college-basketball", "nhl": "hockey/nhl"}
@@ -281,6 +299,166 @@ def payout(odds):
     return odds / 100 if odds > 0 else 100 / -odds
 
 
+def extras_today(d, day):
+    return sum(1 for x in d["picks"] if x.get("type") in ("prop", "other") and x["day"] == day)
+
+
+def pre_game(sport, event):
+    s = summary(sport, event)
+    comp, t = teams(s)
+    tip = datetime.fromisoformat(comp["date"].replace("Z", "+00:00"))
+    if comp["status"]["type"]["state"] != "pre" or tip <= datetime.now(timezone.utc):
+        sys.exit("game already started; not allowed")
+    return s, comp, t
+
+
+def self_priced(p, kind):
+    """Common checks for bets whose DK price Claude reads off DraftKings itself (no free feed for these)."""
+    for k in ("reason", "odds", "source"):
+        if p.get(k) in (None, ""):
+            sys.exit(f"{k} required")
+    o = int(p["odds"])
+    if -2000 > o or (-100 < o < 100) or o > 20000:
+        sys.exit("odds must be American, e.g. -115 or +240")
+    d = load()
+    day = et_now().strftime("%Y-%m-%d")
+    if extras_today(d, day) >= MAX_EXTRAS_PER_DAY:
+        sys.exit(f"already {MAX_EXTRAS_PER_DAY} props/other bets today")
+    sport, event = p["sport"].lower(), str(p["event"])
+    s, comp, t = pre_game(sport, event)
+    return d, day, sport, event, comp, t, o
+
+
+def prop(arg):
+    p = json.loads(arg)
+    stat, side = p["stat"].lower(), p["side"].lower()
+    if stat not in PROP_STATS:
+        sys.exit("stat must be one of: " + ", ".join(PROP_STATS))
+    if side not in ("over", "under", "yes", "no") or (stat == "anytime_td") != (side in ("yes", "no")):
+        sys.exit("side: over/under (or yes/no for anytime_td)")
+    if stat != "anytime_td" and p.get("line") is None:
+        sys.exit("line required")
+    d, day, sport, event, comp, t, o = self_priced(p, "prop")
+    line = None if stat == "anytime_td" else float(p["line"])
+    label = f"{p['player']} {'anytime TD' if side == 'yes' else 'no TD' if side == 'no' else side.title() + ' ' + format(line, 'g') + ' ' + stat.replace('_', ' ')}"
+    rec = {"id": f"prop-{event}-{len(d['picks']) + 1}", "type": "prop", "sport": sport, "event": event, "day": day,
+           "game": f"{t['away']['abbr']} @ {t['home']['abbr']}", "tip": comp["date"], "market": "prop",
+           "player": p["player"], "stat": stat, "side": side, "line": line, "pick": label, "odds": o,
+           "units": stake(p), "confidence": p.get("confidence"), "reason": p["reason"][:600], "source": str(p["source"])[:200],
+           "price_check": "self-reported", "locked_at": now_z(), "result": None, "profit": None, "actual": None,
+           "close_line": None, "close_odds": None, "final": None}
+    d["picks"].append(rec)
+    save(d)
+    print(f"LOCKED PROP {rec['game']}: {label} ({fmt(o)}) {rec['units']}u")
+
+
+def other(arg):
+    p = json.loads(arg)
+    if not p.get("desc"):
+        sys.exit("desc required (exactly what the bet is, as DK words it)")
+    d, day, sport, event, comp, t, o = self_priced(p, "other")
+    rec = {"id": f"other-{event}-{len(d['picks']) + 1}", "type": "other", "sport": sport, "event": event, "day": day,
+           "game": f"{t['away']['abbr']} @ {t['home']['abbr']}", "tip": comp["date"], "market": "other",
+           "pick": p["desc"][:120], "odds": o, "line": None, "units": stake(p), "confidence": p.get("confidence"),
+           "reason": p["reason"][:600], "source": str(p["source"])[:200], "price_check": "self-reported",
+           "locked_at": now_z(), "result": None, "profit": None, "settle_note": None,
+           "close_line": None, "close_odds": None, "final": None}
+    d["picks"].append(rec)
+    save(d)
+    print(f"LOCKED OTHER {rec['game']}: {rec['pick']} ({fmt(o)}) {rec['units']}u")
+
+
+def settle(arg):
+    p = json.loads(arg)
+    d = load()
+    x = next((x for x in d["picks"] if x["id"] == p["id"]), None)
+    if not x or x.get("type") != "other":
+        sys.exit("no such 'other' bet")
+    if x["result"]:
+        sys.exit("already settled")
+    if p["result"] not in ("win", "loss", "push", "void") or not p.get("note"):
+        sys.exit("result win/loss/push/void and a note with the deciding stat are required")
+    comp, t = teams(summary(x["sport"], x["event"]))
+    if not comp["status"]["type"].get("completed") and p["result"] != "void":
+        sys.exit("game not final yet")
+    x["final"] = f"{t['away']['abbr']} {t['away']['score']} - {t['home']['abbr']} {t['home']['score']}"
+    x["result"], x["settle_note"] = p["result"], p["note"][:300]
+    x["profit"] = round(x["units"] * payout(x["odds"]), 3) if p["result"] == "win" else (-x["units"] if p["result"] == "loss" else 0.0)
+    save(d)
+    print(f"SETTLED {x['id']}: {x['result']} {x['profit']}u")
+
+
+def norm(n):
+    import unicodedata
+    n = unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower()
+    for suf in (" jr.", " jr", " sr.", " iii", " ii", " iv"):
+        n = n.replace(suf, "")
+    return "".join(ch for ch in n if ch.isalnum())
+
+
+def box_stats(s):
+    """{normalized player name: {stat: number}} from an ESPN summary's box score."""
+    keep_split = {"fieldGoalsMade", "threePointFieldGoalsMade", "freeThrowsMade", "completions", "passingAttempts"}
+    td_keys = {"rushingTouchdowns", "receivingTouchdowns", "kickReturnTouchdowns", "puntReturnTouchdowns",
+               "interceptionTouchdowns", "defensiveTouchdowns"}
+    out = {}
+    for team in (s.get("boxscore") or {}).get("players", []):
+        for g in team.get("statistics", []):
+            keys = g.get("keys") or []
+            for a in g.get("athletes", []):
+                if not a.get("stats"):
+                    continue  # did not play
+                me = out.setdefault(norm(a["athlete"]["displayName"]), {"scoring_tds": 0.0})
+                for k, v in zip(keys, a["stats"]):
+                    if "-" in k or "/" in k:   # "made-attempted" style pairs
+                        for nm, pv in zip(k.replace("/", "-").split("-"), v.replace("/", "-").split("-")):
+                            if nm in keep_split:
+                                try:
+                                    me[nm] = float(pv)
+                                except ValueError:
+                                    pass
+                        continue
+                    try:
+                        val = float(v)
+                    except ValueError:
+                        continue
+                    if g.get("name") == "passing" and k == "interceptions":
+                        me["interceptions_thrown"] = val
+                        continue
+                    if k in td_keys:
+                        me["scoring_tds"] += val
+                    me[k] = val
+                if "threePointFieldGoalsMade" in me:
+                    me["threes"] = me["threePointFieldGoalsMade"]
+    return out
+
+
+def grade_prop(x):
+    try:
+        s = summary(x["sport"], x["event"])
+    except Exception as e:
+        print(f"{x['id']} error {e}"); return False
+    comp, t = teams(s)
+    st = comp["status"]["type"]
+    if st.get("name") in ("STATUS_POSTPONED", "STATUS_CANCELED"):
+        x["result"], x["profit"] = "void", 0.0; return True
+    if not st.get("completed"):
+        return False
+    x["final"] = f"{t['away']['abbr']} {t['away']['score']} - {t['home']['abbr']} {t['home']['score']}"
+    me = box_stats(s).get(norm(x["player"]))
+    if me is None:   # didn't play (or name not found): DK voids props for players who don't play
+        x["result"], x["profit"], x["actual"] = "void", 0.0, "did not play / not in box score"; return True
+    val = sum(me.get(k, 0) for k in PROP_STATS[x["stat"]])
+    x["actual"] = val
+    if x["side"] in ("yes", "no"):
+        v = (1 if val >= 1 else -1) * (1 if x["side"] == "yes" else -1)
+    else:
+        v = (val - x["line"]) * (1 if x["side"] == "over" else -1)
+    x["result"] = "win" if v > 0 else ("loss" if v < 0 else "push")
+    x["profit"] = round(x["units"] * payout(x["odds"]) if v > 0 else (-x["units"] if v < 0 else 0.0), 3)
+    return True
+
+
 def grade_leg(x):
     """Fill result/close/final on one bet (single or parlay leg). Returns True once decided."""
     if x["result"]:
@@ -318,6 +496,12 @@ def grade():
     n = 0
     for x in d["picks"]:
         if x["result"]:
+            continue
+        if x.get("type") == "other":
+            continue   # settled by hand with `settle`
+        if x.get("type") == "prop":
+            if grade_prop(x):
+                n += 1
             continue
         if x.get("type") == "parlay":
             done = [grade_leg(l) for l in x["legs"]]
@@ -374,6 +558,10 @@ def stats(picks):
                     "beat_close": sum(v > 0 for v in c), "pending": sum(1 for x in picks if not x["result"] and (key == "all" or x["sport"] == key)),
                     "real_units": round(real, 2)}
     out["bankroll"] = round(BANKROLL + out["all"]["real_units"], 2)
+    for kind in ("prop", "other"):
+        g = [x for x in picks if x.get("type") == kind and x["result"] in ("win", "loss", "push")]
+        out[kind + "s"] = {"n": len(g), "w": sum(x["result"] == "win" for x in g), "l": sum(x["result"] == "loss" for x in g),
+                           "units": round(sum(x["profit"] for x in g), 2)}
     out["parlays"] = {"n": sum(1 for x in picks if x.get("type") == "parlay" and x["result"]),
                       "w": sum(1 for x in picks if x.get("type") == "parlay" and x["result"] == "win"),
                       "units": round(sum(x["profit"] or 0 for x in picks if x.get("type") == "parlay"), 2)}
@@ -388,6 +576,8 @@ if __name__ == "__main__":
         detail(sys.argv[2], sys.argv[3])
     elif cmd == "pick":
         pick(sys.argv[2])
+    elif cmd in ("prop", "other", "settle"):
+        {"prop": prop, "other": other, "settle": settle}[cmd](sys.argv[2])
     elif cmd == "parlay":
         parlay(sys.argv[2])
     elif cmd == "grade":

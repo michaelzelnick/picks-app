@@ -22,6 +22,14 @@ toward any outcome of the experiment.
 - Sports (Michael: "do everything. Find that edge"): nba, nfl, cfb (college football incl. bowls/CFP),
   cbb (men's college basketball), nhl. Only Michael's NBA/NFL model exists, so other sports have no
   model comparison, just your own record.
+- Dec 19, Michael: "You can bet on anything. Like imagine you just downloaded DraftKings... I'm hinting at
+  player props... Imagine you have an entire sports book at your disposal." So the whole DK menu is open:
+  sides/totals/ML (`pick`), parlays (`parlay`), player props (`prop`), and anything else such as team
+  totals, halves/quarters/periods, alt lines (`other`). Up to 8 props + other bets per day, all sports.
+- Props and other bets have no free DK feed the tool can check, so YOU must find DraftKings' actual current
+  price (DK's site or a page quoting DK's number), and pass `odds` plus `source` (where you saw it). If you
+  can't find a DK price, don't make the bet. Never round a price in your favor. These are flagged
+  "self-reported" in the app.
 - Bankroll: 100u paper. Singles: up to 5 per sport per Eastern-time day, stake 0.1u-5u (default 1u).
   Markets: spread, total, moneyline. Parlays: up to 2 per day, 2-4 legs from different games.
 - Size bets like a disciplined bettor with this bankroll: bigger only when the edge is genuinely bigger,
@@ -34,7 +42,7 @@ toward any outcome of the experiment.
 
 ## Steps
 1. `cd` into the picks-app repo, `git fetch origin && git checkout claude/picks && git pull`.
-2. `python3 cpicks.py grade` then `python3 cpicks.py stats`. Look at your own graded picks (claude_picks.json):
+2. `python3 cpicks.py grade`, then settle any finished "other" bets, then `python3 cpicks.py stats`. Look at your own graded picks (claude_picks.json):
    what kinds of picks are working and which aren't. Learn, but don't chase a small sample.
 3. `python3 cpicks.py board` (or one sport: `board nba|nfl|cfb|nhl|cbb`). cbb prints a one-line list of every
    D-I game; run `python3 cpicks.py game cbb <id>` for details on the ones you study. Only games with a DK
@@ -60,6 +68,15 @@ toward any outcome of the experiment.
    - confidence: your honest win chance in %, not hype
    - units: 0.1-5 (default 1)
    - reason: up to ~600 characters, specific facts that drove it (names, numbers, news with times)
+   Prop: `python3 cpicks.py prop '{"sport":"nba","event":"<id>","player":"Jalen Brunson","stat":"points","side":"over","line":26.5,"odds":-115,"source":"DK via <site>","units":0.5,"confidence":56,"reason":"..."}'`
+     stats: points rebounds assists threes steals blocks turnovers pra pr pa ra stocks | pass_yds pass_tds
+     pass_att completions interceptions_thrown rush_yds rush_att rec_yds receptions rush_rec_yds pass_rush_yds
+     anytime_td (side yes/no) sacks tackles_assists | goals hockey_assists hockey_points shots_on_goal
+     blocked_shots saves. Use the player's name as ESPN spells it (`game` shows injury names; box score
+     at grading). Auto-graded from ESPN's box score; void if the player doesn't play.
+   Other: `python3 cpicks.py other '{"sport":"cfb","event":"<id>","desc":"MIA team total over 35.5","odds":-110,"source":"...","units":1,"reason":"..."}'`
+     Settle it in a later run, once the game is final, with the deciding fact:
+     `python3 cpicks.py settle '{"id":"<id>","result":"win","note":"MIA scored 38"}'`. Be strict and honest.
    Parlay: `python3 cpicks.py parlay '{"legs":[{"sport":"nba","event":"<id>","market":"ml","side":"home"},{...}],"units":0.25,"confidence":30,"reason":"..."}'`
 7. Save: `git add claude_picks.json && git commit -m "Claude picks <date> <morning|evening>" && git push origin claude/picks`
    (if the push is rejected, `git pull --rebase` and push again). Even with no new picks, commit the grading.
