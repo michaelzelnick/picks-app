@@ -1,6 +1,6 @@
 # Claude's daily picks: playbook
 
-This is a paper-only experiment Michael set up on Dec 18, 2026. Claude makes its OWN NBA/NFL picks
+This is a paper-only experiment Michael set up on Dec 18, 2026. Claude makes its OWN picks (NBA, NFL, college football, men's college basketball, NHL)
 against DraftKings and is graded next to Michael's model. No real money.
 
 Michael's words: "You gotta actually try. No BS. No failing just so you can say the model is the best
@@ -19,6 +19,9 @@ toward any outcome of the experiment.
 ## Hard rules (cpicks.py enforces most of them)
 - Never look at Michael's model: do not open sports-models, app_data.json, or the app's picks. Independent picks only.
 - Picks lock only before tip, at the DraftKings price ESPN shows at that moment (cpicks.py fetches it; never type a price).
+- Sports (Michael: "do everything. Find that edge"): nba, nfl, cfb (college football incl. bowls/CFP),
+  cbb (men's college basketball), nhl. Only Michael's NBA/NFL model exists, so other sports have no
+  model comparison, just your own record.
 - Bankroll: 100u paper. Singles: up to 5 per sport per Eastern-time day, stake 0.1u-5u (default 1u).
   Markets: spread, total, moneyline. Parlays: up to 2 per day, 2-4 legs from different games.
 - Size bets like a disciplined bettor with this bankroll: bigger only when the edge is genuinely bigger,
@@ -26,14 +29,17 @@ toward any outcome of the experiment.
   your singles, so pick quality is judged separately from sizing.
 - A locked pick is never edited or deleted. Don't hand-edit claude_picks.json.
 - This run decides only games in its window:
-  - morning run (before 2 PM ET): games tipping before 5:15 PM ET
+  - morning run (about 10:17 AM ET): games starting before 5:15 PM ET
   - evening run: games tipping 5:15 PM ET or later
 
 ## Steps
 1. `cd` into the picks-app repo, `git fetch origin && git checkout claude/picks && git pull`.
 2. `python3 cpicks.py grade` then `python3 cpicks.py stats`. Look at your own graded picks (claude_picks.json):
    what kinds of picks are working and which aren't. Learn, but don't chase a small sample.
-3. `python3 cpicks.py board nba` and `python3 cpicks.py board nfl`. Only games with a DK line can be picked.
+3. `python3 cpicks.py board` (or one sport: `board nba|nfl|cfb|nhl|cbb`). cbb prints a one-line list of every
+   D-I game; run `python3 cpicks.py game cbb <id>` for details on the ones you study. Only games with a DK
+   line can be picked. College hoops has 50-100+ games a day and the books price small schools less
+   sharply: that's a place to hunt, but you can't research them all, so pick your spots.
 4. Research hard before deciding. Use web search and web pages freely, for example:
    - latest injury/lineup news (official NBA injury report, team beat writers, Rotowire/Underdog-style news feeds),
      who is resting, minutes limits, returns from injury, trades

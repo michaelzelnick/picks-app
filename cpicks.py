@@ -2,7 +2,9 @@
 
 Paper only. Plain Python (no pip installs). Data file: claude_picks.json next to this script.
 
-  python cpicks.py board [nba|nfl]        upcoming games with DraftKings lines + injuries
+  python cpicks.py board [nba|nfl|cfb|cbb|nhl]   upcoming games with DraftKings lines + injuries
+                                          (cbb = compact list of every D-I game; use `game` for details)
+  python cpicks.py game <sport> <event>   full detail for one game
   python cpicks.py pick  '<json>'         lock one pick at the DK price ESPN shows right now
   python cpicks.py parlay '<json>'        lock a 2-4 leg parlay (different games), up to 2 per day
   python cpicks.py grade                  grade finished picks, record DK closing line
@@ -30,7 +32,10 @@ MAX_PER_DAY = 5          # singles per sport per ET day
 MAX_PARLAYS_PER_DAY = 2
 MIN_UNITS, MAX_UNITS = 0.1, 5.0
 BANKROLL = 100.0
-PATHS = {"nba": "basketball/nba", "nfl": "football/nfl"}
+PATHS = {"nba": "basketball/nba", "nfl": "football/nfl", "cfb": "football/college-football",
+         "cbb": "basketball/mens-college-basketball", "nhl": "hockey/nhl"}
+SB_EXTRA = {"cfb": "&groups=80&limit=300", "cbb": "&groups=50&limit=400"}   # all FBS / all Division I
+BOARD_DAYS = {"nfl": 5, "cfb": 3}   # days ahead to show; others today only
 ET = timezone(timedelta(hours=-5))  # good enough for "which day"; DST shift only moves the cutoff by an hour
 
 
@@ -51,7 +56,7 @@ def get(url):
 
 
 def scoreboard(sport, day):
-    return get(f"https://site.api.espn.com/apis/site/v2/sports/{PATHS[sport]}/scoreboard?dates={day:%Y%m%d}")
+    return get(f"https://site.api.espn.com/apis/site/v2/sports/{PATHS[sport]}/scoreboard?dates={day:%Y%m%d}{SB_EXTRA.get(sport, '')}")
 
 
 def summary(sport, event):
@@ -111,10 +116,46 @@ def fmt(x):
 
 
 # ---------------------------------------------------------------- board
+def compact(sport, ev):
+    comp = ev["competitions"][0]
+    side = {c["homeAway"]: c for c in comp["competitors"]}
+    nm = lambda c: (f"#{c['curatedRank']['current']} " if (c.get("curatedRank") or {}).get("current", 99) <= 25 else "") + c["team"]["abbreviation"]
+    o = (comp.get("odds") or [{}])[0]
+    tip = datetime.fromisoformat(ev["date"].replace("Z", "+00:00")).astimezone(et_now().tzinfo)
+    line = f"{o.get('details', 'no line')}, total {o.get('overUnder', '?')}" if o else "no line"
+    print(f"[{sport.upper()} {ev['id']}] {nm(side['away'])} @ {nm(side['home'])}  {tip:%a %I:%M %p} ET  DK {line}")
+
+
+def detail(sport, event, date=None):
+    s = summary(sport, event)
+    comp, t = teams(s)
+    m = market_of(dk(s))
+    tip = datetime.fromisoformat((date or comp["date"]).replace("Z", "+00:00")).astimezone(et_now().tzinfo)
+    print(f"\n[{sport.upper()} {event}] {t['away']['abbr']} ({t['away']['record']}) @ "
+          f"{t['home']['abbr']} ({t['home']['record']})  tip {tip:%a %b %d %I:%M %p} ET")
+    if m:
+        print(f"  DK: {t['home']['abbr']} {fmt(m['home_spread'])} ({fmt(m['home_spread_odds'])}) / "
+              f"{t['away']['abbr']} {fmt(-m['home_spread'] if m['home_spread'] is not None else None)} ({fmt(m['away_spread_odds'])})"
+              f"   total {m['total']} (o {fmt(m['over_odds'])} / u {fmt(m['under_odds'])})"
+              f"   ML {t['home']['abbr']} {fmt(m['home_ml'])} / {t['away']['abbr']} {fmt(m['away_ml'])}")
+    else:
+        print("  DK: no line yet (can't pick this game until one is posted)")
+    pr = s.get("predictor") or {}
+    if pr.get("homeTeam"):
+        print(f"  ESPN BPI/FPI win%: home {pr['homeTeam'].get('gameProjection')} / away {pr['awayTeam'].get('gameProjection')}")
+    for side in s.get("injuries") or []:
+        ab = side["team"]["abbreviation"]
+        inj = [f"{i['athlete']['displayName']} ({i['athlete'].get('position', {}).get('abbreviation', '')}) "
+               f"{(i.get('details') or {}).get('fantasyStatus', {}).get('abbreviation') or i.get('status')}"
+               for i in side.get("injuries", [])]
+        if inj:
+            print(f"  inj {ab}: " + "; ".join(inj))
+
+
 def board(sports):
     today = et_now().date()
     for sport in sports:
-        days = [today + timedelta(days=i) for i in range(2 if sport == "nba" else 5)]
+        days = [today + timedelta(days=i) for i in range(BOARD_DAYS.get(sport, 1))]
         for day in days:
             try:
                 sb = scoreboard(sport, day)
@@ -124,34 +165,10 @@ def board(sports):
                 comp = ev["competitions"][0]
                 if comp["status"]["type"]["state"] != "pre":
                     continue
-                if sport == "nba" and day != today:
-                    continue  # NBA: today only (lines for tomorrow usually not up)
                 try:
-                    s = summary(sport, ev["id"])
+                    compact(sport, ev) if sport == "cbb" else detail(sport, ev["id"], ev["date"])
                 except Exception as e:
-                    print(f"{ev['id']} summary error {e}"); continue
-                _, t = teams(s)
-                m = market_of(dk(s))
-                tip = datetime.fromisoformat(ev["date"].replace("Z", "+00:00")).astimezone(et_now().tzinfo)
-                print(f"\n[{sport.upper()} {ev['id']}] {t['away']['abbr']} ({t['away']['record']}) @ "
-                      f"{t['home']['abbr']} ({t['home']['record']})  tip {tip:%a %b %d %I:%M %p} ET")
-                if m:
-                    print(f"  DK: {t['home']['abbr']} {fmt(m['home_spread'])} ({fmt(m['home_spread_odds'])}) / "
-                          f"{t['away']['abbr']} {fmt(-m['home_spread'] if m['home_spread'] is not None else None)} ({fmt(m['away_spread_odds'])})"
-                          f"   total {m['total']} (o {fmt(m['over_odds'])} / u {fmt(m['under_odds'])})"
-                          f"   ML {t['home']['abbr']} {fmt(m['home_ml'])} / {t['away']['abbr']} {fmt(m['away_ml'])}")
-                else:
-                    print("  DK: no line yet (can't pick this game until one is posted)")
-                pr = s.get("predictor") or {}
-                if pr.get("homeTeam"):
-                    print(f"  ESPN BPI win%: home {pr['homeTeam'].get('gameProjection')} / away {pr['awayTeam'].get('gameProjection')}")
-                for side in s.get("injuries") or []:
-                    ab = side["team"]["abbreviation"]
-                    inj = [f"{i['athlete']['displayName']} ({i['athlete'].get('position', {}).get('abbreviation', '')}) "
-                           f"{(i.get('details') or {}).get('fantasyStatus', {}).get('abbreviation') or i.get('status')}"
-                           for i in side.get("injuries", [])]
-                    if inj:
-                        print(f"  inj {ab}: " + "; ".join(inj))
+                    print(f"{ev['id']} error {e}")
 
 
 # ---------------------------------------------------------------- pick
@@ -340,7 +357,7 @@ def clv_points(x):
 
 def stats(picks):
     out = {}
-    for key in ("all", "nba", "nfl"):
+    for key in ("all", *PATHS):
         g = [dict(x, profit=x.get("flat", x["profit"])) for x in picks if x.get("type", "single") == "single"
              and x["result"] in ("win", "loss", "push") and (key == "all" or x["sport"] == key)]
         w = sum(x["result"] == "win" for x in g); l = sum(x["result"] == "loss" for x in g); pu = sum(x["result"] == "push" for x in g)
@@ -366,7 +383,9 @@ def stats(picks):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "stats"
     if cmd == "board":
-        board([sys.argv[2]] if len(sys.argv) > 2 else ["nba", "nfl"])
+        board([sys.argv[2]] if len(sys.argv) > 2 else ["nba", "nfl", "cfb", "nhl", "cbb"])
+    elif cmd == "game":
+        detail(sys.argv[2], sys.argv[3])
     elif cmd == "pick":
         pick(sys.argv[2])
     elif cmd == "parlay":
