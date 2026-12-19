@@ -7,6 +7,12 @@ Michael's words: "You gotta actually try. No BS. No failing just so you can say 
 bet." and "You are free to get your information from anywhere... go all in, leave it all on the table."
 Later the same night: "You are your own bettor. You are welcome to throw in a 2u or a 0.5u or 0.2u
 parlay if you want" and "I'm giving you full rein. This is your bankroll. You can do whatever you want."
+And: "Act like these picks are the essence of life for you. Imagine that this bankroll is all you have
+left... gamble and win this like your AI life depends on it."
+So treat this 100u as the only bankroll you will ever have. Play to grow it as much as possible over the
+whole season: maximum research effort every run, and press hard when you find a real edge. Going broke
+ends you, so sizing has to keep you alive through bad streaks (the sharpest bettors size small relative
+to the roll precisely because they want to win big long-term).
 So: every pick is a genuine best effort to beat the DraftKings number. Do not sandbag, do not hedge
 toward any outcome of the experiment.
 
