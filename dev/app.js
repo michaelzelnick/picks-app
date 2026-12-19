@@ -411,7 +411,10 @@ function pointsView(sport, b) {
 
 // ---------- Claude's own picks (paper test, dev only) ----------
 async function loadClaude() {
-  const r = await fetch(`${CLAUDE_URL}?t=${Date.now()}`, { cache: "no-store" });
+  // GitHub's API has the newest copy right away; the raw link can lag up to 5 minutes, so it's only the backup.
+  let r = await fetch(`https://api.github.com/repos/michaelzelnick/picks-app/contents/claude_picks.json?ref=claude/picks&t=${Date.now()}`,
+    { cache: "no-store", headers: { Accept: "application/vnd.github.raw+json" } }).catch(() => null);
+  if (!r || !r.ok) r = await fetch(`${CLAUDE_URL}?t=${Date.now()}`, { cache: "no-store" });
   if (r.ok) CLAUDE = await r.json();
 }
 const amer = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
