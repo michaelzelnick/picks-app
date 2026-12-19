@@ -22,6 +22,7 @@ const DEV_SECTIONS = { NBA: ["Points", "Claude"], NFL: ["Anytime TD", "Claude"] 
 // Claude's own paper picks (made by a daily scheduled Claude session, saved on picks-app branch claude/picks).
 const CLAUDE_URL = "https://raw.githubusercontent.com/michaelzelnick/picks-app/refs/heads/claude/picks/claude_picks.json";
 let CLAUDE = null;
+const CLAUDE_BANKROLL = 100;   // paper bankroll in units (1u = 1% of the starting roll)
 // The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
 const DEV = location.pathname.includes("/dev/");
 const NS = DEV ? "dev:" : "";
@@ -435,7 +436,8 @@ function claudeView(sport, b) {
   h += `<div class="tiles">` +
     tile(`Claude ${sport}`, c.rec, `${sgn(c.units, 2)} u · ${roiTxt(c)}`) +
     tile(`Model ${sport}, same days`, mod.rec, `${sgn(mod.units, 2)} u · ${roiTxt(mod)}`) +
-    tile("Claude, all sports", all.rec, `${sgn(all.units, 2)} u · ${roiTxt(all)}`);
+    tile("Claude, all sports", all.rec, `${sgn(all.units, 2)} u · ${roiTxt(all)}`) +
+    tile("Claude's bankroll", `${(CLAUDE_BANKROLL + all.units).toFixed(1)}u`, `started at ${CLAUDE_BANKROLL}u, 1u flat per pick`);
   const st = (CLAUDE.stats || {})[key];
   if (st && st.clv_n) (h += tile("Beat the closing line", `${st.beat_close}/${st.clv_n}`, `avg ${sgn(st.clv_avg, 2)} pts vs DK close`));
   h += `</div>` + note("<b>± luck range</b> = how far ROI could swing from luck alone (about 95% of the time). Until the range stops crossing 0, the record could be pure luck. Break-even at −110 is 52.4%. <b>Beat the closing line</b> = did Claude get a better number than where DK closed? Pros treat that as the best early sign of real skill.");
