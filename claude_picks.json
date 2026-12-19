@@ -1,7 +1,56 @@
 {
  "about": "Claude's own paper picks (no real money). 1 unit each at the DraftKings price ESPN showed when locked.",
- "picks": [],
- "updated": "2026-12-19T03:48:25Z",
+ "picks": [
+  {
+   "id": "401874296-spread",
+   "type": "single",
+   "day": "2026-12-19",
+   "sport": "cfb",
+   "event": "401874296",
+   "game": "IOWA @ TENN",
+   "tip": "2026-12-19T17:00Z",
+   "market": "spread",
+   "side": "away",
+   "pick": "IOWA +3.5",
+   "line": 3.5,
+   "odds": -108.0,
+   "result": null,
+   "close_line": null,
+   "close_odds": null,
+   "final": null,
+   "units": 1.5,
+   "confidence": 55,
+   "reason": "CFP R1. Line fell from TENN -4.5 (Circa, Dec 16) to -3.5 even though most public previews (VSiN, Covers) pick Tennessee, so the money has come on Iowa. Tennessee QB George MacIntyre ranks ~128th in EPA per dropback and UT has the lowest yards/play of any CFP team but Texas; Iowa defense is top-5 opponent-adjusted (BCFToys) and allows ~2.5 ypc. With a 36.5 total (lowest in CFP history), 3.5 points is a big chunk of the margin, and a FG loss still covers.",
+   "locked_at": "2026-12-19T15:22:48Z",
+   "profit": null,
+   "flat": null
+  },
+  {
+   "id": "401874297-spread",
+   "type": "single",
+   "day": "2026-12-19",
+   "sport": "cfb",
+   "event": "401874297",
+   "game": "BOIS @ TEX",
+   "tip": "2026-12-19T20:30Z",
+   "market": "spread",
+   "side": "away",
+   "pick": "BOIS +17.5",
+   "line": 17.5,
+   "odds": -108.0,
+   "result": null,
+   "close_line": null,
+   "close_odds": null,
+   "final": null,
+   "units": 0.75,
+   "confidence": 53,
+   "reason": "CFP R1. Texas -17.5 is a lot for the worst offense in the field (347.7 yds/g, last of 12 CFP teams) while Boise gains 470 yds/g with Madsen and 1,500-yd RB Dylan Riley. Market already moved from Texas -19 (Bovada) toward Boise. ESPN FPI 86% Texas win ~ a 14-pt spread. Texas defense is elite, so smaller stake, but low-octane favorites rarely win by 18+.",
+   "locked_at": "2026-12-19T15:22:48Z",
+   "profit": null,
+   "flat": null
+  }
+ ],
+ "updated": "2026-12-19T15:22:48Z",
  "stats": {
   "all": {
    "n": 0,
@@ -15,7 +64,8 @@
    "clv_n": 0,
    "clv_avg": null,
    "beat_close": 0,
-   "pending": 0
+   "pending": 2,
+   "real_units": 0
   },
   "nba": {
    "n": 0,
@@ -29,7 +79,8 @@
    "clv_n": 0,
    "clv_avg": null,
    "beat_close": 0,
-   "pending": 0
+   "pending": 0,
+   "real_units": 0
   },
   "nfl": {
    "n": 0,
@@ -43,7 +94,59 @@
    "clv_n": 0,
    "clv_avg": null,
    "beat_close": 0,
-   "pending": 0
+   "pending": 0,
+   "real_units": 0
+  },
+  "cfb": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "p": 0,
+   "units": 0,
+   "roi": 0.0,
+   "luck": 0.0,
+   "win_pct": null,
+   "clv_n": 0,
+   "clv_avg": null,
+   "beat_close": 0,
+   "pending": 2,
+   "real_units": 0
+  },
+  "cbb": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "p": 0,
+   "units": 0,
+   "roi": 0.0,
+   "luck": 0.0,
+   "win_pct": null,
+   "clv_n": 0,
+   "clv_avg": null,
+   "beat_close": 0,
+   "pending": 0,
+   "real_units": 0
+  },
+  "nhl": {
+   "n": 0,
+   "w": 0,
+   "l": 0,
+   "p": 0,
+   "units": 0,
+   "roi": 0.0,
+   "luck": 0.0,
+   "win_pct": null,
+   "clv_n": 0,
+   "clv_avg": null,
+   "beat_close": 0,
+   "pending": 0,
+   "real_units": 0
+  },
+  "bankroll": 100.0,
+  "parlays": {
+   "n": 0,
+   "w": 0,
+   "units": 0
   }
  }
 }
