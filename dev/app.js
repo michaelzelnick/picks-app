@@ -385,9 +385,17 @@ function pointsView(sport, b) {
   h += `<div class="tiles">` + tile("Lines graded", s.graded, `${s.games} games`) + tile("Went over", n ? pct0(s.overs / n) : "—", `DK said ${pct0(s.dk_over_pct)}`) +
        tile("Points vs line", sgn(s.avg_vs_line, 1), "average, + = scored more") + tile("Typical miss", s.avg_abs_miss.toFixed(1), "pts from the line") + `</div>`;
   h += note(`Overs ${s.overs}, unders ${s.unders}, pushes ${s.pushes}. Left out: ${s.voids} didn't play, ${s.no_match} name not matched.`);
-  h += `<h3 style="margin-top:14px">By line size</h3>` + table(pts.buckets.map((x) => ({ Line: x.bucket, Players: x.n, "Went over": pct0(x.over_rate),
-    "DK said": pct0(x.dk_over_pct), "Points vs line": sgn(x.avg_vs_line, 1) })));
-  h += note("If one group keeps going over (or under) more than DK says, over a few hundred players, that's where a points model could find something.");
+  const cal = pts.calibration || [], strat = pts.strategies || [];
+  h += `<h3 style="margin-top:14px">Does DK's % hold up?</h3>`;
+  h += cal.length ? table(cal.map((x) => ({ "DK's over %": x.group, Lines: x.n, "DK said": pct0(x.dk_said), "Went over": pct0(x.went_over) })))
+    : `<p class="muted small">Fills in at the next data update.</p>`;
+  h += note("Lines grouped by how likely DK says the over is. If one group keeps going over (or under) more than DK said, over a few hundred lines, DK is mispricing that kind of line.");
+  h += `<h3 style="margin-top:14px">Simple bets at DK's real prices</h3>`;
+  h += strat.length ? table(strat.map((x) => ({ Strategy: x.name, Record: `${x.wins}–${x.losses}`,
+      "$10 each": (x.profit10 >= 0 ? "+$" : "−$") + Math.abs(x.profit10).toFixed(0),
+      "Return": sgn(x.roi * 100, 1) + "%" + (x.roi_range != null ? ` ± ${(x.roi_range * 100).toFixed(0)}%` : "") })))
+    : `<p class="muted small">Fills in at the next data update.</p>`;
+  h += note("Paper only. The ± range is how much luck could explain. If the range still crosses 0% (for example −4% ± 9%), there's no proof of an edge yet. A real edge needs the whole range above 0%.");
   h += `<details><summary>Recent results (newest 80)</summary>` + table(pts.recent.map((r) => ({ Date: md(r.date), Player: r.player, Game: r.game,
     Line: r.line, Scored: r.points ?? "", Result: r.result === "over" ? "⬆️ Over" : r.result === "under" ? "⬇️ Under" : "➖ Push" }))) + `</details>`;
   return h;
