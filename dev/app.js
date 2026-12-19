@@ -19,7 +19,10 @@ const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
 const DEV_SECTIONS = { NBA: ["Points"], NFL: ["Anytime TD"] };
-const CLAUDE_PILLS = ["All", "NBA", "NFL"];   // the dev-only Claude tab at the bottom
+const CLAUDE_SPORTS = { nba: "NBA", nfl: "NFL", cfb: "College FB", cbb: "College BB", nhl: "NHL" };
+// Pills on the dev-only Claude tab: All, NBA, NFL, plus any other sport Claude has bet.
+const claudePills = () => ["All", "NBA", "NFL", ...Object.keys(CLAUDE_SPORTS).filter((k) => !["nba", "nfl"].includes(k) &&
+  (CLAUDE?.picks || []).some((x) => x.sport === k || (x.legs || []).some((l) => l.sport === k))).map((k) => CLAUDE_SPORTS[k])];
 // Claude's own paper picks (made by a daily scheduled Claude session, saved on picks-app branch claude/picks).
 const CLAUDE_URL = "https://raw.githubusercontent.com/michaelzelnick/picks-app/refs/heads/claude/picks/claude_picks.json";
 let CLAUDE = null;
@@ -421,9 +424,10 @@ function unitStats(items) {   // items: [{result, profit}]
   return { n, w, l, p, units: u, roi: roi * 100, luck: n ? (200 * sd) / Math.sqrt(n) : 0, rec: n ? `${w}–${l}` + (p ? `–${p}` : "") : "—" };
 }
 function claudeView(sport, b) {
-  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude bets its own 100u paper bankroll: it picks games on its own (no peeking at the model), sizes each bet, may add small parlays, locks everything before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
+  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude bets its own 100u paper bankroll: it picks NBA, NFL, college football, college basketball and NHL games on its own (no peeking at the model), sizes each bet, may add small parlays, locks everything before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
   if (!CLAUDE) return h + `<p class="muted">No picks file yet. The first picks appear after Claude's first daily run.</p>`;
-  const key = sport === "All" ? null : sport.toLowerCase();
+  const key = sport === "All" ? null : Object.keys(CLAUDE_SPORTS).find((k) => CLAUDE_SPORTS[k] === sport);
+  const hasModel = !key || DATA.sports[sport];
   const inKey = (x) => !key || x.sport === key;
   const mine = CLAUDE.picks.filter((x) => inKey(x) || (x.type === "parlay" && x.legs.some((l) => l.sport === key)));
   // Pick quality = singles at a flat 1u. Bankroll = real stakes, parlays included.
@@ -433,7 +437,7 @@ function claudeView(sport, b) {
   const parl = CLAUDE.picks.filter((x) => x.type === "parlay" && x.result);
   // The model over the same days, at the prices it logged (−110 when no price is shown).
   const start = CLAUDE.picks.length ? CLAUDE.picks.map((x) => x.day).sort()[0] : "9999";
-  const modelPicks = graded(sport === "All" ? [...DATA.sports.NBA.picks, ...DATA.sports.NFL.picks] : DATA.sports[sport].picks).filter((x) => String(x.date).slice(0, 10) >= start).map((x) => {
+  const modelPicks = !hasModel ? [] : graded(sport === "All" ? [...DATA.sports.NBA.picks, ...DATA.sports.NFL.picks] : DATA.sports[sport].picks).filter((x) => String(x.date).slice(0, 10) >= start).map((x) => {
     const m = /\(([+-−]?\d+)\)\s*$/.exec(String(x.pick)); const o = m ? Number(m[1].replace("−", "-")) : -110;
     return { result: x.status, profit: x.status === "win" ? payout(o) : x.status === "loss" ? -1 : 0 };
   });
@@ -443,7 +447,7 @@ function claudeView(sport, b) {
   h += `<div class="tiles">` +
     tile("Claude's bankroll", `${(CLAUDE_BANKROLL + real).toFixed(1)}u`, `started at ${CLAUDE_BANKROLL}u${atRisk ? ` · ${atRisk.toFixed(1)}u riding now` : ""}`) +
     tile(`Claude ${key ? sport + " " : ""}singles`, c.rec, `${sgn(c.units, 2)} u at 1u each · ${roiTxt(c)}`) +
-    tile(`Model${key ? " " + sport : ""}, same days`, mod.rec, `${sgn(mod.units, 2)} u · ${roiTxt(mod)}`) +
+    (hasModel ? tile(`Model ${key ? sport : "NBA + NFL"}, same days`, mod.rec, `${sgn(mod.units, 2)} u · ${roiTxt(mod)}`) : "") +
     (key ? tile("Claude singles, all sports", all.rec, `${sgn(all.units, 2)} u at 1u each · ${roiTxt(all)}`) : "") +
     (parl.length ? tile("Parlays", `${parl.filter((x) => x.result === "win").length}–${parl.filter((x) => x.result === "loss").length}`, `${sgn(parl.reduce((a, x) => a + x.profit, 0), 2)} u`) : "");
   const st = (CLAUDE.stats || {})[key || "all"];
@@ -592,8 +596,9 @@ function render(msg = "") {
     if (!list.includes(state.view[tab])) state.view[tab] = "Picks";
     pills.innerHTML = list.map((s) => `<button class="pill ${state.view[tab] === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
   } else if (tab === "Claude") {
-    if (!CLAUDE_PILLS.includes(state.view.Claude)) state.view.Claude = "All";
-    pills.innerHTML = CLAUDE_PILLS.map((s) => `<button class="pill ${state.view.Claude === s ? "on" : ""}" data-view="${s}">${s === "All" ? "All sports" : s}</button>`).join("");
+    const cp = claudePills();
+    if (!cp.includes(state.view.Claude)) state.view.Claude = "All";
+    pills.innerHTML = cp.map((s) => `<button class="pill ${state.view.Claude === s ? "on" : ""}" data-view="${s}">${s === "All" ? "All sports" : s}</button>`).join("");
   } else pills.innerHTML = "";
   let h = "";
   if (tab === "Settings" || (!DATA && showSettings())) h = settingsView(tab === "Settings" ? msg : msg);
