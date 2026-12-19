@@ -120,3 +120,12 @@ ol { padding-left: 20px; } li { margin: 4px 0; }
             display: flex; align-items: center; justify-content: center; font-size: 0.85rem; }
 .kbd { background: var(--blue); color: #0E1116; border-radius: 6px; padding: 1px 7px; font-weight: 700; font-size: 0.82rem; }
 #title.dev::after { content: "DEV"; font-size: 0.7rem; font-weight: 800; color: #0E1116; background: var(--orange); border-radius: 6px; padding: 2px 6px; margin-left: 8px; vertical-align: middle; letter-spacing: 0.05em; }
+.card-score { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; background: #12161C;
+              border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 0.9rem; }
+.card-score span { color: var(--muted); font-size: 0.78rem; }
+.now { font-size: 0.8rem; font-weight: 700; }
+.now.win { color: var(--green); } .now.loss { color: var(--red); } .now.push { color: var(--muted); }
+.res { font-weight: 800; font-size: 0.8rem; color: var(--muted); }
+.res.win { color: var(--green); } .res.loss { color: var(--red); }
+.card.done.win { border-color: #2F6B3A; background: linear-gradient(180deg, #16261B, var(--card) 70%); }
+.card.done.loss { border-color: #6B2F2F; background: linear-gradient(180deg, #2A1818, var(--card) 70%); }
