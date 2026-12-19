@@ -424,7 +424,7 @@ function unitStats(items) {   // items: [{result, profit}]
   return { n, w, l, p, units: u, roi: roi * 100, luck: n ? (200 * sd) / Math.sqrt(n) : 0, rec: n ? `${w}–${l}` + (p ? `–${p}` : "") : "—" };
 }
 function claudeView(sport, b) {
-  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude bets its own 100u paper bankroll: it picks NBA, NFL, college football, college basketball and NHL games on its own (no peeking at the model), sizes each bet, may add small parlays, locks everything before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
+  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude bets its own 100u paper bankroll: it picks NBA, NFL, college football, college basketball and NHL games on its own (no peeking at the model), sizes each bet, can use the whole DraftKings menu (props, parlays and more), locks everything before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
   if (!CLAUDE) return h + `<p class="muted">No picks file yet. The first picks appear after Claude's first daily run.</p>`;
   const key = sport === "All" ? null : Object.keys(CLAUDE_SPORTS).find((k) => CLAUDE_SPORTS[k] === sport);
   const hasModel = !key || DATA.sports[sport];
@@ -435,6 +435,7 @@ function claudeView(sport, b) {
   const c = unitStats(flat(mine.filter(inKey))), all = unitStats(flat(CLAUDE.picks));
   const real = CLAUDE.picks.reduce((a, x) => a + (x.profit || 0), 0);
   const parl = CLAUDE.picks.filter((x) => x.type === "parlay" && x.result);
+  const extra = mine.filter((x) => ["prop", "other"].includes(x.type) && GRADED.has(x.result));
   // The model over the same days, at the prices it logged (−110 when no price is shown).
   const start = CLAUDE.picks.length ? CLAUDE.picks.map((x) => x.day).sort()[0] : "9999";
   const modelPicks = !hasModel ? [] : graded(sport === "All" ? [...DATA.sports.NBA.picks, ...DATA.sports.NFL.picks] : DATA.sports[sport].picks).filter((x) => String(x.date).slice(0, 10) >= start).map((x) => {
@@ -449,6 +450,7 @@ function claudeView(sport, b) {
     tile(`Claude ${key ? sport + " " : ""}singles`, c.rec, `${sgn(c.units, 2)} u at 1u each · ${roiTxt(c)}`) +
     (hasModel ? tile(`Model ${key ? sport : "NBA + NFL"}, same days`, mod.rec, `${sgn(mod.units, 2)} u · ${roiTxt(mod)}`) : "") +
     (key ? tile("Claude singles, all sports", all.rec, `${sgn(all.units, 2)} u at 1u each · ${roiTxt(all)}`) : "") +
+    (extra.length ? tile("Props & other bets", `${extra.filter((x) => x.result === "win").length}–${extra.filter((x) => x.result === "loss").length}`, `${sgn(extra.reduce((a, x) => a + x.profit, 0), 2)} u`) : "") +
     (parl.length ? tile("Parlays", `${parl.filter((x) => x.result === "win").length}–${parl.filter((x) => x.result === "loss").length}`, `${sgn(parl.reduce((a, x) => a + x.profit, 0), 2)} u`) : "");
   const st = (CLAUDE.stats || {})[key || "all"];
   if (st && st.clv_n) (h += tile("Beat the closing line", `${st.beat_close}/${st.clv_n}`, `avg ${sgn(st.clv_avg, 2)} pts vs DK close`));
@@ -460,6 +462,7 @@ function claudeView(sport, b) {
     (done && x.final ? `<div class="card-score"><b>${esc(x.final)}</b><span>Final</span></div>` : "") +
     `<div class="card-mid"><div><div class="card-pick">${esc(x.type === "parlay" ? `${x.legs.length}-leg parlay` : x.pick)}</div><div class="card-price">${esc(amer(x.odds))} · ${esc(x.units)}u${done && x.profit != null ? ` · ${sgn(x.profit, 2)}u` : ""}${x.close_line != null && x.market !== "ml" ? ` · DK closed ${esc(x.close_line)}` : ""}</div></div>` +
     (x.confidence ? `<div class="card-pct">${esc(x.confidence)}%<span>Claude's %</span></div>` : "") + `</div>` +
+    (x.price_check === "self-reported" ? `<p class="small muted" style="margin:6px 0 0">Price Claude found on DK (${esc(x.source || "")}), not auto-checked${x.actual != null ? ` · actual: ${esc(x.actual)}` : ""}${x.settle_note ? ` · ${esc(x.settle_note)}` : ""}</p>` : "") +
     (x.type === "parlay" ? `<p class="small" style="margin:6px 0 0">${x.legs.map((l) => `${l.result === "win" ? "✅" : l.result === "loss" ? "❌" : l.result ? "➖" : "•"} ${esc(l.game)}: ${esc(l.pick)} (${esc(amer(l.odds))})`).join("<br>")}</p>` : "") +
     `<p class="small" style="margin:6px 0 0">${esc(x.reason)}</p></div>`;
   h += `<h2>Open picks (${open.length})</h2>` + (open.length ? `<div class="cards">${open.map((x) => card(x, false)).join("")}</div>` : `<p class="muted">No open picks right now.</p>`);
