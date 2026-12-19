@@ -18,7 +18,10 @@ const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "
 
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
-const DEV_SECTIONS = { NBA: ["Points"], NFL: ["Anytime TD"] };
+const DEV_SECTIONS = { NBA: ["Points", "Claude"], NFL: ["Anytime TD", "Claude"] };
+// Claude's own paper picks (made by a daily scheduled Claude session, saved on picks-app branch claude/picks).
+const CLAUDE_URL = "https://raw.githubusercontent.com/michaelzelnick/picks-app/refs/heads/claude/picks/claude_picks.json";
+let CLAUDE = null;
 // The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
 const DEV = location.pathname.includes("/dev/");
 const NS = DEV ? "dev:" : "";
@@ -401,6 +404,57 @@ function pointsView(sport, b) {
   return h;
 }
 
+// ---------- Claude's own picks (paper test, dev only) ----------
+async function loadClaude() {
+  const r = await fetch(`${CLAUDE_URL}?t=${Date.now()}`, { cache: "no-store" });
+  if (r.ok) CLAUDE = await r.json();
+}
+const amer = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
+const payout = (o) => (o > 0 ? o / 100 : 100 / -o);
+function unitStats(items) {   // items: [{result, profit}]
+  const g = items.filter((x) => GRADED.has(x.result));
+  const n = g.length, u = g.reduce((a, x) => a + x.profit, 0), roi = n ? u / n : 0;
+  const sd = n > 1 ? Math.sqrt(g.reduce((a, x) => a + (x.profit - roi) ** 2, 0) / (n - 1)) : 0;
+  const w = g.filter((x) => x.result === "win").length, l = g.filter((x) => x.result === "loss").length, p = n - w - l;
+  return { n, w, l, p, units: u, roi: roi * 100, luck: n ? (200 * sd) / Math.sqrt(n) : 0, rec: n ? `${w}–${l}` + (p ? `–${p}` : "") : "—" };
+}
+function claudeView(sport, b) {
+  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude picks up to 3 games a day on its own (no peeking at the model), locks each one before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
+  if (!CLAUDE) return h + `<p class="muted">No picks file yet. The first picks appear after Claude's first daily run.</p>`;
+  const key = sport.toLowerCase();
+  const mine = CLAUDE.picks.filter((x) => x.sport === key);
+  const c = unitStats(mine), all = unitStats(CLAUDE.picks);
+  // The model over the same days, at the prices it logged (−110 when no price is shown).
+  const start = CLAUDE.picks.length ? CLAUDE.picks.map((x) => x.day).sort()[0] : "9999";
+  const modelPicks = graded(b.picks).filter((x) => String(x.date).slice(0, 10) >= start).map((x) => {
+    const m = /\(([+-−]?\d+)\)\s*$/.exec(String(x.pick)); const o = m ? Number(m[1].replace("−", "-")) : -110;
+    return { result: x.status, profit: x.status === "win" ? payout(o) : x.status === "loss" ? -1 : 0 };
+  });
+  const mod = unitStats(modelPicks);
+  const roiTxt = (s) => (s.n ? `${sgn(s.roi, 1)}% ROI ± ${s.luck.toFixed(0)}` : "no graded picks yet");
+  h += `<div class="tiles">` +
+    tile(`Claude ${sport}`, c.rec, `${sgn(c.units, 2)} u · ${roiTxt(c)}`) +
+    tile(`Model ${sport}, same days`, mod.rec, `${sgn(mod.units, 2)} u · ${roiTxt(mod)}`) +
+    tile("Claude, all sports", all.rec, `${sgn(all.units, 2)} u · ${roiTxt(all)}`);
+  const st = (CLAUDE.stats || {})[key];
+  if (st && st.clv_n) (h += tile("Beat the closing line", `${st.beat_close}/${st.clv_n}`, `avg ${sgn(st.clv_avg, 2)} pts vs DK close`));
+  h += `</div>` + note("<b>± luck range</b> = how far ROI could swing from luck alone (about 95% of the time). Until the range stops crossing 0, the record could be pure luck. Break-even at −110 is 52.4%. <b>Beat the closing line</b> = did Claude get a better number than where DK closed? Pros treat that as the best early sign of real skill.");
+  const open = mine.filter((x) => !x.result).sort((a, z) => (a.tip < z.tip ? -1 : 1));
+  const tipTxt = (x) => new Date(x.tip).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  const card = (x, done) => `<div class="card ${done ? "done " + x.result : ""}"><div class="card-top"><span>${esc(x.game)} · ${esc(tipTxt(x))}</span>` +
+    (done ? (x.result === "win" ? `<span class="res win">✅ WON</span>` : x.result === "loss" ? `<span class="res loss">❌ LOST</span>` : `<span class="res">➖ ${esc(x.result.toUpperCase())}</span>`) : `<span>Locked</span>`) + `</div>` +
+    (done && x.final ? `<div class="card-score"><b>${esc(x.final)}</b><span>Final</span></div>` : "") +
+    `<div class="card-mid"><div><div class="card-pick">${esc(x.pick)}</div><div class="card-price">${esc(amer(x.odds))}${x.close_line != null && x.market !== "ml" ? ` · DK closed ${esc(x.close_line)}` : ""}</div></div>` +
+    (x.confidence ? `<div class="card-pct">${esc(x.confidence)}%<span>Claude's %</span></div>` : "") + `</div>` +
+    `<p class="small" style="margin:6px 0 0">${esc(x.reason)}</p></div>`;
+  h += `<h2>Open picks (${open.length})</h2>` + (open.length ? `<div class="cards">${open.map((x) => card(x, false)).join("")}</div>` : `<p class="muted">No open picks right now.</p>`);
+  const done = mine.filter((x) => x.result).sort((a, z) => (a.tip < z.tip ? 1 : -1));
+  if (done.length) h += `<h2>Graded (${done.length})</h2><div class="cards">${done.slice(0, 15).map((x) => card(x, true)).join("")}</div>` +
+    (done.length > 15 ? table(done.slice(15).map((x) => ({ Day: md(x.day), Game: x.game, Pick: x.pick, Price: amer(x.odds), Result: RESULT[x.result] || x.result, Units: sgn(x.profit, 2) }))) : "");
+  if (CLAUDE.updated) h += note(`Claude's file updated ${new Date(CLAUDE.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET.`);
+  return h;
+}
+
 function statsView() {
   let h = `<p class="small muted">Error gap = how many points further off the model is than the books, on average. Below 0 means the model is beating the books. That's the main signal; pick records mean little under ~150 picks. Break-even on picks is 52.4%.</p><div class="two">`;
   for (const sport of ["NBA", "NFL"]) {
@@ -505,6 +559,7 @@ async function refresh() {
     else DATA = await fetchData();
     lastChecked = Date.now();
     await loadScores().catch(() => {});
+    if (DEV) await loadClaude().catch(() => {});
     try { localStorage.setItem(NS + "cache", JSON.stringify(DATA)); } catch (e) { /* phone storage full: just skip caching */ }
     render();
   } catch (e) {
@@ -536,7 +591,7 @@ function render(msg = "") {
     else {
       const b = DATA.sports[tab]; const v = state.view[tab];
       if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
-      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView }[v](tab, b);
+      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView, Claude: claudeView }[v](tab, b);
     }
   }
   $("#main").innerHTML = h;
