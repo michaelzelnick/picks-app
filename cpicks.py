@@ -4,15 +4,21 @@ Paper only. Plain Python (no pip installs). Data file: claude_picks.json next to
 
   python cpicks.py board [nba|nfl]        upcoming games with DraftKings lines + injuries
   python cpicks.py pick  '<json>'         lock one pick at the DK price ESPN shows right now
+  python cpicks.py parlay '<json>'        lock a 2-4 leg parlay (different games), up to 2 per day
   python cpicks.py grade                  grade finished picks, record DK closing line
   python cpicks.py stats                  record, units, ROI with luck range
 
 pick json: {"sport":"nba","event":"401910145","market":"spread|total|ml",
-            "side":"home|away|over|under","reason":"...","confidence":55}
+            "side":"home|away|over|under","reason":"...","confidence":55,"units":1}
+parlay json: {"legs":[{"sport":"nba","event":"...","market":"ml","side":"home"}, ...],
+              "units":0.2,"reason":"...","confidence":30}
+Stakes: 0.1u to 5u (default 1u) from a 100u paper bankroll. Michael said Claude is its own bettor
+and may size bets and throw in small parlays. Stats keep a flat-1u record of singles too, so
+pick quality can be judged apart from bet sizing.
 Rules enforced here (so the test stays honest):
   - the game must not have started (ESPN state "pre", and tip in the future)
   - line and price are taken from ESPN's DraftKings feed at lock time, never typed in
-  - at most MAX_PER_DAY picks per sport per Eastern-time day, 1 unit each
+  - at most MAX_PER_DAY singles per sport per Eastern-time day, stakes MIN_UNITS-MAX_UNITS
   - a pick can never be edited or deleted once locked
 """
 import json, math, os, sys, urllib.request
@@ -20,7 +26,10 @@ from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "claude_picks.json")
-MAX_PER_DAY = 3
+MAX_PER_DAY = 5          # singles per sport per ET day
+MAX_PARLAYS_PER_DAY = 2
+MIN_UNITS, MAX_UNITS = 0.1, 5.0
+BANKROLL = 100.0
 PATHS = {"nba": "basketball/nba", "nfl": "football/nfl"}
 ET = timezone(timedelta(hours=-5))  # good enough for "which day"; DST shift only moves the cutoff by an hour
 
@@ -157,20 +166,19 @@ def price_for(m, market, side):
     raise ValueError("market must be spread, total or ml")
 
 
-def pick(arg):
-    p = json.loads(arg)
+def stake(p):
+    u = round(float(p.get("units", 1)), 2)
+    if not MIN_UNITS <= u <= MAX_UNITS:
+        sys.exit(f"units must be {MIN_UNITS}-{MAX_UNITS}")
+    return u
+
+
+def leg(p):
+    """Validate one bet against ESPN right now and return its locked details."""
     sport, event, market, side = p["sport"].lower(), str(p["event"]), p["market"].lower(), p["side"].lower()
     ok_sides = {"spread": ("home", "away"), "ml": ("home", "away"), "total": ("over", "under")}
     if side not in ok_sides.get(market, ()):
         sys.exit(f"bad side {side} for {market}")
-    if not p.get("reason"):
-        sys.exit("reason required")
-    d = load()
-    day = et_now().strftime("%Y-%m-%d")
-    if any(x["event"] == event and x["market"] == market for x in d["picks"]):
-        sys.exit("already have a pick in this game and market")
-    if sum(1 for x in d["picks"] if x["sport"] == sport and x["day"] == day) >= MAX_PER_DAY:
-        sys.exit(f"already {MAX_PER_DAY} {sport} picks today")
     s = summary(sport, event)
     comp, t = teams(s)
     state = comp["status"]["type"]["state"]
@@ -184,21 +192,108 @@ def pick(arg):
     if odds is None or (market != "ml" and line is None):
         sys.exit("DK price missing for that market")
     team = t[side]["abbr"] if side in ("home", "away") else None
-    label = {"spread": f"{team} {fmt(line)}", "ml": f"{team} ML", "total": f"{side.title()} {line:g}"}[market]
-    rec = {"id": f"{event}-{market}", "sport": sport, "event": event, "day": day,
-           "game": f"{t['away']['abbr']} @ {t['home']['abbr']}", "tip": comp["date"],
-           "market": market, "side": side, "pick": label, "line": line, "odds": odds, "units": 1,
-           "confidence": p.get("confidence"), "reason": p["reason"][:600],
-           "locked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "result": None, "profit": None, "close_line": None, "close_odds": None, "final": None}
+    label = f"{team} {fmt(line)}" if market == "spread" else (f"{team} ML" if market == "ml" else f"{side.title()} {line:g}")
+    return {"sport": sport, "event": event, "game": f"{t['away']['abbr']} @ {t['home']['abbr']}", "tip": comp["date"],
+            "market": market, "side": side, "pick": label, "line": line, "odds": odds,
+            "result": None, "close_line": None, "close_odds": None, "final": None}
+
+
+def now_z():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def pick(arg):
+    p = json.loads(arg)
+    if not p.get("reason"):
+        sys.exit("reason required")
+    d = load()
+    day = et_now().strftime("%Y-%m-%d")
+    sport, event, market = p["sport"].lower(), str(p["event"]), p["market"].lower()
+    singles = [x for x in d["picks"] if x.get("type", "single") == "single"]
+    if any(x["event"] == event and x["market"] == market for x in singles):
+        sys.exit("already have a pick in this game and market")
+    if sum(1 for x in singles if x["sport"] == sport and x["day"] == day) >= MAX_PER_DAY:
+        sys.exit(f"already {MAX_PER_DAY} {sport} picks today")
+    u = stake(p)
+    rec = {"id": f"{event}-{market}", "type": "single", "day": day, **leg(p), "units": u,
+           "confidence": p.get("confidence"), "reason": p["reason"][:600], "locked_at": now_z(), "profit": None, "flat": None}
     d["picks"].append(rec)
     save(d)
-    print(f"LOCKED {sport.upper()} {rec['game']}: {label} ({fmt(odds)})")
+    print(f"LOCKED {rec['sport'].upper()} {rec['game']}: {rec['pick']} ({fmt(rec['odds'])}) {u}u")
+
+
+def to_dec(o):
+    return 1 + payout(o)
+
+
+def to_amer(dec):
+    return round((dec - 1) * 100) if dec >= 2 else round(-100 / (dec - 1))
+
+
+def parlay(arg):
+    p = json.loads(arg)
+    if not p.get("reason"):
+        sys.exit("reason required")
+    legs_in = p.get("legs") or []
+    if not 2 <= len(legs_in) <= 4:
+        sys.exit("parlays need 2-4 legs")
+    if len({str(x["event"]) for x in legs_in}) != len(legs_in):
+        sys.exit("each leg must be a different game (no same-game parlays)")
+    d = load()
+    day = et_now().strftime("%Y-%m-%d")
+    if sum(1 for x in d["picks"] if x.get("type") == "parlay" and x["day"] == day) >= MAX_PARLAYS_PER_DAY:
+        sys.exit("already have today's parlay")
+    u = stake(p)
+    legs = [leg(x) for x in legs_in]
+    dec = 1.0
+    for x in legs:
+        dec *= to_dec(x["odds"])
+    rec = {"id": f"parlay-{day}-{len([x for x in d['picks'] if x.get('type') == 'parlay']) + 1}", "type": "parlay",
+           "sport": legs[0]["sport"] if len({x["sport"] for x in legs}) == 1 else "mixed", "day": day,
+           "game": " + ".join(x["game"] for x in legs), "tip": min(x["tip"] for x in legs), "market": "parlay",
+           "pick": f"{len(legs)}-leg parlay: " + " / ".join(x["pick"] for x in legs), "legs": legs,
+           "odds": to_amer(dec), "line": None, "units": u, "confidence": p.get("confidence"), "reason": p["reason"][:600],
+           "locked_at": now_z(), "result": None, "profit": None, "flat": None, "close_line": None, "close_odds": None, "final": None}
+    d["picks"].append(rec)
+    save(d)
+    print(f"LOCKED PARLAY {rec['pick']} ({fmt(rec['odds'])}) {u}u")
 
 
 # ---------------------------------------------------------------- grade
 def payout(odds):
     return odds / 100 if odds > 0 else 100 / -odds
+
+
+def grade_leg(x):
+    """Fill result/close/final on one bet (single or parlay leg). Returns True once decided."""
+    if x["result"]:
+        return True
+    try:
+        s = summary(x["sport"], x["event"])
+    except Exception as e:
+        print(f"{x['event']} error {e}"); return False
+    comp, t = teams(s)
+    st = comp["status"]["type"]
+    m = market_of(dk(s)) if st.get("state") != "pre" else None
+    if m:  # after tip ESPN's pickcenter holds DK's closing line
+        cl, co = price_for(m, x["market"], x["side"])
+        x["close_line"], x["close_odds"] = cl, co
+    if st.get("name") in ("STATUS_POSTPONED", "STATUS_CANCELED"):
+        x["result"] = "void"; return True
+    if not st.get("completed"):
+        return False
+    hs, as_ = float(t["home"]["score"]), float(t["away"]["score"])
+    x["final"] = f"{t['away']['abbr']} {as_:g} - {t['home']['abbr']} {hs:g}"
+    if x["market"] == "spread":
+        mine, theirs = (hs, as_) if x["side"] == "home" else (as_, hs)
+        v = mine + x["line"] - theirs
+    elif x["market"] == "ml":
+        mine, theirs = (hs, as_) if x["side"] == "home" else (as_, hs)
+        v = mine - theirs
+    else:
+        v = (hs + as_ - x["line"]) * (1 if x["side"] == "over" else -1)
+    x["result"] = "win" if v > 0 else ("loss" if v < 0 else "push")
+    return True
 
 
 def grade():
@@ -207,32 +302,28 @@ def grade():
     for x in d["picks"]:
         if x["result"]:
             continue
-        try:
-            s = summary(x["sport"], x["event"])
-        except Exception as e:
-            print(f"{x['id']} error {e}"); continue
-        comp, t = teams(s)
-        st = comp["status"]["type"]
-        m = market_of(dk(s)) if st.get("state") != "pre" else None
-        if m:  # after tip ESPN's pickcenter holds DK's closing line
-            cl, co = price_for(m, x["market"], x["side"])
-            x["close_line"], x["close_odds"] = cl, co
-        if st.get("name") in ("STATUS_POSTPONED", "STATUS_CANCELED"):
-            x["result"], x["profit"] = "void", 0.0; n += 1; continue
-        if not st.get("completed"):
+        if x.get("type") == "parlay":
+            done = [grade_leg(l) for l in x["legs"]]
+            res = [l["result"] for l in x["legs"]]
+            if "loss" in res:
+                x["result"], x["profit"] = "loss", -x["units"]
+            elif all(done):
+                live = [l for l in x["legs"] if l["result"] == "win"]
+                if not live:
+                    x["result"], x["profit"] = "push", 0.0
+                else:
+                    dec = 1.0
+                    for l in live:
+                        dec *= to_dec(l["odds"])
+                    x["result"], x["profit"] = "win", round(x["units"] * (dec - 1), 3)
+            if x["result"]:
+                n += 1
             continue
-        hs, as_ = float(t["home"]["score"]), float(t["away"]["score"])
-        x["final"] = f"{t['away']['abbr']} {as_:g} - {t['home']['abbr']} {hs:g}"
-        if x["market"] == "spread":
-            mine, theirs = (hs, as_) if x["side"] == "home" else (as_, hs)
-            v = mine + x["line"] - theirs
-        elif x["market"] == "ml":
-            mine, theirs = (hs, as_) if x["side"] == "home" else (as_, hs)
-            v = mine - theirs
-        else:
-            v = (hs + as_ - x["line"]) * (1 if x["side"] == "over" else -1)
-        x["result"] = "win" if v > 0 else ("loss" if v < 0 else "push")
-        x["profit"] = round(payout(x["odds"]) if v > 0 else (-1.0 if v < 0 else 0.0), 3)
+        if not grade_leg(x):
+            continue
+        r = x["result"]
+        x["flat"] = round(payout(x["odds"]) if r == "win" else (-1.0 if r == "loss" else 0.0), 3)
+        x["profit"] = round(x["flat"] * x.get("units", 1), 3)
         n += 1
     save(d)
     print(f"graded {n}")
@@ -250,18 +341,25 @@ def clv_points(x):
 def stats(picks):
     out = {}
     for key in ("all", "nba", "nfl"):
-        g = [x for x in picks if x["result"] in ("win", "loss", "push") and (key == "all" or x["sport"] == key)]
+        g = [dict(x, profit=x.get("flat", x["profit"])) for x in picks if x.get("type", "single") == "single"
+             and x["result"] in ("win", "loss", "push") and (key == "all" or x["sport"] == key)]
         w = sum(x["result"] == "win" for x in g); l = sum(x["result"] == "loss" for x in g); pu = sum(x["result"] == "push" for x in g)
         u = sum(x["profit"] for x in g)
         n = len(g)
         roi = u / n if n else 0.0
         sd = (sum((x["profit"] - roi) ** 2 for x in g) / (n - 1)) ** 0.5 if n > 1 else 0.0
         se = sd / math.sqrt(n) if n else 0.0
-        c = [v for v in (clv_points(x) for x in picks if key == "all" or x["sport"] == key) if v is not None]
+        c = [v for v in (clv_points(x) for x in picks if x.get("type", "single") == "single" and (key == "all" or x["sport"] == key)) if v is not None]
+        real = sum(x["profit"] or 0 for x in picks if key == "all" or x["sport"] == key)
         out[key] = {"n": n, "w": w, "l": l, "p": pu, "units": round(u, 2), "roi": round(roi * 100, 1),
                     "luck": round(2 * se * 100, 1), "win_pct": round(100 * w / (w + l), 1) if w + l else None,
                     "clv_n": len(c), "clv_avg": round(sum(c) / len(c), 2) if c else None,
-                    "beat_close": sum(v > 0 for v in c), "pending": sum(1 for x in picks if not x["result"] and (key == "all" or x["sport"] == key))}
+                    "beat_close": sum(v > 0 for v in c), "pending": sum(1 for x in picks if not x["result"] and (key == "all" or x["sport"] == key)),
+                    "real_units": round(real, 2)}
+    out["bankroll"] = round(BANKROLL + out["all"]["real_units"], 2)
+    out["parlays"] = {"n": sum(1 for x in picks if x.get("type") == "parlay" and x["result"]),
+                      "w": sum(1 for x in picks if x.get("type") == "parlay" and x["result"] == "win"),
+                      "units": round(sum(x["profit"] or 0 for x in picks if x.get("type") == "parlay"), 2)}
     return out
 
 
@@ -271,6 +369,8 @@ if __name__ == "__main__":
         board([sys.argv[2]] if len(sys.argv) > 2 else ["nba", "nfl"])
     elif cmd == "pick":
         pick(sys.argv[2])
+    elif cmd == "parlay":
+        parlay(sys.argv[2])
     elif cmd == "grade":
         grade()
     else:

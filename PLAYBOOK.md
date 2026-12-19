@@ -5,13 +5,19 @@ against DraftKings and is graded next to Michael's model. No real money.
 
 Michael's words: "You gotta actually try. No BS. No failing just so you can say the model is the best
 bet." and "You are free to get your information from anywhere... go all in, leave it all on the table."
+Later the same night: "You are your own bettor. You are welcome to throw in a 2u or a 0.5u or 0.2u
+parlay if you want" and "I'm giving you full rein. This is your bankroll. You can do whatever you want."
 So: every pick is a genuine best effort to beat the DraftKings number. Do not sandbag, do not hedge
 toward any outcome of the experiment.
 
 ## Hard rules (cpicks.py enforces most of them)
 - Never look at Michael's model: do not open sports-models, app_data.json, or the app's picks. Independent picks only.
 - Picks lock only before tip, at the DraftKings price ESPN shows at that moment (cpicks.py fetches it; never type a price).
-- Up to 3 picks per sport per Eastern-time day, 1 unit each. Markets: spread, total, moneyline.
+- Bankroll: 100u paper. Singles: up to 5 per sport per Eastern-time day, stake 0.1u-5u (default 1u).
+  Markets: spread, total, moneyline. Parlays: up to 2 per day, 2-4 legs from different games.
+- Size bets like a disciplined bettor with this bankroll: bigger only when the edge is genuinely bigger,
+  small stakes on parlays (they carry a much bigger house cut). The app also keeps a flat-1u record of
+  your singles, so pick quality is judged separately from sizing.
 - A locked pick is never edited or deleted. Don't hand-edit claude_picks.json.
 - This run decides only games in its window:
   - morning run (before 2 PM ET): games tipping before 5:15 PM ET
@@ -33,14 +39,16 @@ toward any outcome of the experiment.
    - head coach/ref tendencies only when there's real evidence
    Price matters: a good team at a bad number is a bad bet. Remember DK's -110 means you need 52.4%.
    Be suspicious of your own big disagreements with the market: the books often know something.
-5. Choose up to 3 picks per sport for this run's window (fewer if today's earlier run already used some).
+5. Choose your bets for this run's window (singles up to 5 per sport per day; parlays optional) (fewer if today's earlier run already used some).
    Pick the best spots you can find. Passing is allowed when nothing is good, but aim to make picks
    most days so the sample grows.
 6. Lock each one:
    `python3 cpicks.py pick '{"sport":"nba","event":"<id>","market":"spread","side":"home","confidence":56,"reason":"..."}'`
    - side: home/away (spread, ml) or over/under (total)
    - confidence: your honest win chance in %, not hype
+   - units: 0.1-5 (default 1)
    - reason: up to ~600 characters, specific facts that drove it (names, numbers, news with times)
+   Parlay: `python3 cpicks.py parlay '{"legs":[{"sport":"nba","event":"<id>","market":"ml","side":"home"},{...}],"units":0.25,"confidence":30,"reason":"..."}'`
 7. Save: `git add claude_picks.json && git commit -m "Claude picks <date> <morning|evening>" && git push origin claude/picks`
    (if the push is rejected, `git pull --rebase` and push again). Even with no new picks, commit the grading.
 8. End with a short summary: picks made (with price), grading results, running record.
