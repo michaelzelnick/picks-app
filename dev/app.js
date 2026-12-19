@@ -149,29 +149,94 @@ function edgeBanner(sport, games, done) {
   return `<div class="banner">🧪 <b>Is any of this a smart bet? Not proven yet.</b> Error gap vs the books: ${parts.join(", ") || "no graded games yet"} (needs +0.30 or lower), and ${done.length} graded picks (needs 150+ winning 54%+). Treat these as paper picks. The line on each card says how picks like it have done.</div>`;
 }
 
-function pickCards(items, done) {
+function pickCards(items, done, sport, finished = false) {
   if (!items.length) return `<p class="muted">No open picks right now.</p>`;
   return `<div class="cards">` + items.map((x) => {
+    const s = sport ? scoreFor(sport, x) : null;
+    const res = finished ? (GRADED.has(x.status) ? x.status : resultFrom(x, s)) : null;
     const i = String(x.pick).indexOf(" ("); const pick = i < 0 ? x.pick : x.pick.slice(0, i);
     const price = i < 0 ? "" : x.pick.slice(i + 2).replace(/\)$/, "");
     const chips = [x.market, ...(x.edge != null ? [`Edge ${x.edge.toFixed(1)}`] : [])].map((c) => `<span class="chip">${esc(c)}</span>`).join("") +
       (x.big ? `<span class="chip big">🚩 Big disagreement</span>` : "") + (x.uncertain ? `<span class="chip unc">⚠️ Uncertain</span>` : "");
     const pctHtml = x.cover != null ? `<div class="card-pct">${pct0(x.cover)}<span>model's %</span></div>` : "";
     const bar = x.cover != null ? `<div class="bar"><div style="width:${pct0(x.cover)}"></div></div>` : "";
-    return `<div class="card"><div class="card-top"><span>${esc(x.matchup)} · ${esc(startText(x))}</span>` +
-      (x.status === "live" ? `<span class="live">● Live</span>` : `<span>Upcoming</span>`) + `</div>` +
+    const badge = finished ? (res === "win" ? `<span class="res win">✅ WON</span>` : res === "loss" ? `<span class="res loss">❌ LOST</span>` : `<span class="res">➖ PUSH</span>`)
+      : s && s.state === "in" ? `<span class="live">● Live</span>` : x.status === "live" ? `<span class="live">● Live</span>` : `<span>Upcoming</span>`;
+    return `<div class="card ${finished ? "done " + (res || "") : ""}"><div class="card-top"><span>${esc(x.matchup)} · ${esc(startText(x))}</span>` + badge + `</div>` + scoreLine(s) +
       `<div class="card-mid"><div><div class="card-pick">${esc(pick)}</div>${price ? `<div class="card-price">${esc(price)}</div>` : ""}</div>${pctHtml}</div>` +
-      `${bar}<div class="chips">${chips}</div>${verdict(x, done)}</div>`;
+      (finished ? `<div class="chips">${chips}</div></div>` : `${bar}<div class="chips">${chips}</div>${verdict(x, done)}</div>`);
   }).join("") + `</div>`;
 }
 
 // ---------- Sections ----------
+// ---------- Live scores (straight from ESPN, refreshed every 15 seconds while games are on) ----------
+const ESPN = { NBA: "basketball/nba", NFL: "football/nfl" };
+const ESPN_ABBR = { NBA: { GS: "GSW", NY: "NYK", NO: "NOP", SA: "SAS", UTAH: "UTA", WSH: "WAS" }, NFL: { WSH: "WAS", LAR: "LA" } };
+const SCORES = { NBA: {}, NFL: {} };
+let scoresAt = 0;
+
+function ymd(d) { return d.replace(/-/g, ""); }
+function teamsOf(matchup) { const m = /^(\w+) @ (\w+)/.exec(matchup); return m ? [m[1], m[2]] : [null, null]; }
+
+async function loadScores() {
+  const today = nyNow(), y = new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const jobs = [];
+  for (const sport of ["NBA", "NFL"]) {
+    const urls = sport === "NBA" ? [`?dates=${ymd(y)}`, `?dates=${ymd(today)}`] : [""];   // NFL: the current week
+    for (const q of urls) jobs.push(fetch(`https://site.api.espn.com/apis/site/v2/sports/${ESPN[sport]}/scoreboard${q}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+        for (const e of (j && j.events) || []) {
+          const c = e.competitions[0], st = e.status.type, side = {};
+          for (const t of c.competitors) { const a = ESPN_ABBR[sport][t.team.abbreviation] || t.team.abbreviation; side[t.homeAway] = { team: a, score: +t.score || 0 }; }
+          if (!side.home || !side.away) continue;
+          SCORES[sport][`${side.away.team}@${side.home.team}`] = { state: st.state, detail: st.shortDetail || "", away: side.away, home: side.home };
+        }
+      }));
+  }
+  await Promise.all(jobs);
+  scoresAt = Date.now();
+}
+
+function scoreFor(sport, x) { const [a, h] = teamsOf(x.matchup); return a ? SCORES[sport][`${a}@${h}`] : null; }
+
+// Win/lose from a score: right now (live) or final (before the GitHub job has graded it).
+function resultFrom(x, s) {
+  if (!s || s.state === "pre") return null;
+  const pick = String(x.pick).split(" (")[0].trim();
+  let d;
+  const tot = /^(OVER|UNDER) ([\d.]+)/i.exec(pick);
+  if (tot) { const sum = s.away.score + s.home.score; d = (sum - +tot[2]) * (tot[1].toUpperCase() === "OVER" ? 1 : -1); }
+  else {
+    const m = /^(\w+) ([+-][\d.]+|PK|EVEN)/i.exec(pick); if (!m) return null;
+    const mine = m[1] === s.home.team ? s.home : m[1] === s.away.team ? s.away : null; if (!mine) return null;
+    const other = mine === s.home ? s.away : s.home; const line = /^[+-]/.test(m[2]) ? +m[2] : 0;
+    d = mine.score + line - other.score;
+  }
+  return d > 0 ? "win" : d < 0 ? "loss" : "push";
+}
+
+function scoreLine(s) {
+  if (!s || s.state === "pre") return "";
+  const txt = `${s.away.team} ${s.away.score} · ${s.home.team} ${s.home.score}`;
+  return `<div class="card-score"><b>${esc(txt)}</b><span>${s.state === "post" ? "Final" : esc(s.detail)}</span></div>`;
+}
+
 function picksView(sport, b) {
-  const open = b.picks.filter((x) => OPEN.has(x.status)).sort((a, c) => (when(a) < when(c) ? -1 : 1));
+  const all = [...b.picks].sort((a, c) => (when(a) < when(c) ? -1 : 1));
   const done = graded(b.picks);
+  // Finished tonight: graded picks (or games ESPN says are final) from today's slate, or from last night's late games.
+  const recentCut = Date.now() - 14 * 3600e3;
+  const finishedRecently = (x) => { const s = scoreFor(sport, x); return s && s.state === "post"; };
+  const open = all.filter((x) => OPEN.has(x.status) && !finishedRecently(x));
+  const ended = all.filter((x) => (GRADED.has(x.status) || (OPEN.has(x.status) && finishedRecently(x))) && scoreFor(sport, x) &&
+    scoreFor(sport, x).state === "post" && (Date.parse(String(x.tip || x.date).replace(" ", "T")) || 0) > recentCut - 6 * 3600e3);
   let h = `<h2>Open picks (${open.length})</h2>`;
   if (open.length) h += edgeBanner(sport, b.games, done);
-  h += pickCards(open, done);
+  h += pickCards(open, done, sport);
+  if (ended.length) {
+    const [w, l] = wl(ended.map((x) => ({ status: GRADED.has(x.status) ? x.status : resultFrom(x, scoreFor(sport, x)) })));
+    h += `<h2>Finished tonight (${w}–${l})</h2>` + pickCards(ended, done, sport, true);
+  }
   if (open.some((x) => x.uncertain)) h += note("⚠️ Uncertain = questionable players could move this pick 2+ points.");
   if (open.some((x) => x.big)) {
     const big = done.filter((x) => x.big);
@@ -431,6 +496,7 @@ async function refresh() {
     if (location.search.includes("demo")) DATA = await (await fetch("demo.json", { cache: "no-store" })).json();
     else DATA = await fetchData();
     lastChecked = Date.now();
+    await loadScores().catch(() => {});
     try { localStorage.setItem(NS + "cache", JSON.stringify(DATA)); } catch (e) { /* phone storage full: just skip caching */ }
     render();
   } catch (e) {
@@ -507,6 +573,11 @@ document.querySelector("#pills").addEventListener("click", (e) => {
 });
 $("#refresh").addEventListener("click", refresh);
 // Coming back to the app after a while: grab the newest data.
+setInterval(async () => {
+  const live = Object.values(SCORES).some((m) => Object.values(m).some((g) => g.state === "in"));
+  if (!document.hidden && live && ["NBA", "NFL"].includes(state.tab) && state.view[state.tab] === "Picks") { await loadScores().catch(() => {}); render(); }
+}, 15000);
+
 // Every time the app comes back on screen, grab the newest picks (at most once every 15 seconds).
 let lastRefresh = 0, lastChecked = 0;
 function freshen() {
