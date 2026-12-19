@@ -12,11 +12,13 @@ const isAdmin = () => !!localStorage.getItem(NS + "token");
 const BREAK_EVEN = 0.524;
 const MIN_SIMILAR = 30;
 const EDGE_BUCKETS = [[0, 4, "edges under 4 pts"], [4, 6, "4-6 pt edges"], [6, 999, "6+ pt edges"]];
-const SECTIONS = { NBA: ["Picks", "Record", "Early lines", "Results"], NFL: ["Picks", "Record", "Early lines", "Results", "Anytime TD"] };
+const SECTIONS = { NBA: ["Picks", "Record", "Early lines", "Results"], NFL: ["Picks", "Record", "Early lines", "Results"] };
 const CHECKPOINTS = { NBA: ["games", 300, "Next review"], NFL: ["weeks", 18, "Full review after the season"] };
 const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "🕒 Upcoming", live: "🔴 Live" };
 
 let DATA = null;
+// Sections only the test copy shows (Michael checks them there before anyone else sees them).
+const DEV_SECTIONS = { NBA: ["Points"], NFL: ["Anytime TD"] };
 // The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
 const DEV = location.pathname.includes("/dev/");
 const NS = DEV ? "dev:" : "";
@@ -303,6 +305,29 @@ function mlbView() {
     <p class="muted small">MLB picks are on the way for the 2027 season. The model is being built and tested on past seasons first, and it only goes live once it holds up against the books.</p></div>`;
 }
 
+function pointsView(sport, b) {
+  const pts = b.points;
+  let h = `<div class="banner warn">🧪 <b>Testing only.</b> DraftKings' player points lines next to what players actually scored. There's no model here yet, so these aren't picks. It's a record to see where the lines tend to miss.</div>`;
+  if (!pts) return h + `<p class="muted">Nothing logged yet. Lines are saved about an hour before each NBA game.</p>`;
+  const price = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
+  h += `<h2>Tonight (${pts.tonight.length} players)</h2>` + table(pts.tonight.map((r) => ({ Time: startText({ tip: r.tip, date: r.tip }), Player: r.player, Game: r.game,
+    Line: r.line, Over: price(r.over_price), Under: price(r.under_price), "DK over %": pct0(r.over_pct) })));
+  h += note("<b>DK over %</b> = DraftKings' chance of the over with its cut removed.");
+  h += `<h2>Scorecard</h2>`;
+  const s = pts.score;
+  if (!s) return h + `<p class="muted small">No finished games yet. Results fill in about 2 hours after tip.</p>`;
+  const n = s.overs + s.unders;
+  h += `<div class="tiles">` + tile("Lines graded", s.graded, `${s.games} games`) + tile("Went over", n ? pct0(s.overs / n) : "—", `DK said ${pct0(s.dk_over_pct)}`) +
+       tile("Points vs line", sgn(s.avg_vs_line, 1), "average, + = scored more") + tile("Typical miss", s.avg_abs_miss.toFixed(1), "pts from the line") + `</div>`;
+  h += note(`Overs ${s.overs}, unders ${s.unders}, pushes ${s.pushes}. Left out: ${s.voids} didn't play, ${s.no_match} name not matched.`);
+  h += `<h3 style="margin-top:14px">By line size</h3>` + table(pts.buckets.map((x) => ({ Line: x.bucket, Players: x.n, "Went over": pct0(x.over_rate),
+    "DK said": pct0(x.dk_over_pct), "Points vs line": sgn(x.avg_vs_line, 1) })));
+  h += note("If one group keeps going over (or under) more than DK says, over a few hundred players, that's where a points model could find something.");
+  h += `<details><summary>Recent results (newest 80)</summary>` + table(pts.recent.map((r) => ({ Date: md(r.date), Player: r.player, Game: r.game,
+    Line: r.line, Scored: r.points ?? "", Result: r.result === "over" ? "⬆️ Over" : r.result === "under" ? "⬇️ Under" : "➖ Push" }))) + `</details>`;
+  return h;
+}
+
 function statsView() {
   let h = `<p class="small muted">Error gap = how many points further off the model is than the books, on average. Below 0 means the model is beating the books. That's the main signal; pick records mean little under ~150 picks. Break-even on picks is 52.4%.</p><div class="two">`;
   for (const sport of ["NBA", "NFL"]) {
@@ -423,7 +448,9 @@ function render(msg = "") {
   $("#updated").textContent = DATA ? `Picks as of ${fmtBuilt(DATA.built)}` + (lastChecked ? ` · checked ${new Date(lastChecked).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "") : "";
   const pills = $("#pills");
   if (SECTIONS[tab]) {
-    pills.innerHTML = SECTIONS[tab].map((s) => `<button class="pill ${state.view[tab] === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
+    const list = [...SECTIONS[tab], ...(DEV ? DEV_SECTIONS[tab] || [] : [])];
+    if (!list.includes(state.view[tab])) state.view[tab] = "Picks";
+    pills.innerHTML = list.map((s) => `<button class="pill ${state.view[tab] === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
   } else pills.innerHTML = "";
   let h = "";
   if (tab === "Settings" || (!DATA && showSettings())) h = settingsView(tab === "Settings" ? msg : msg);
@@ -435,7 +462,7 @@ function render(msg = "") {
     else {
       const b = DATA.sports[tab]; const v = state.view[tab];
       if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
-      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView }[v](tab, b);
+      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView }[v](tab, b);
     }
   }
   $("#main").innerHTML = h;

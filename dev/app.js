@@ -12,13 +12,13 @@ const isAdmin = () => !!localStorage.getItem(NS + "token");
 const BREAK_EVEN = 0.524;
 const MIN_SIMILAR = 30;
 const EDGE_BUCKETS = [[0, 4, "edges under 4 pts"], [4, 6, "4-6 pt edges"], [6, 999, "6+ pt edges"]];
-const SECTIONS = { NBA: ["Picks", "Record", "Early lines", "Results"], NFL: ["Picks", "Record", "Early lines", "Results", "Anytime TD"] };
+const SECTIONS = { NBA: ["Picks", "Record", "Early lines", "Results"], NFL: ["Picks", "Record", "Early lines", "Results"] };
 const CHECKPOINTS = { NBA: ["games", 300, "Next review"], NFL: ["weeks", 18, "Full review after the season"] };
 const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "🕒 Upcoming", live: "🔴 Live" };
 
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
-const DEV_SECTIONS = { NBA: ["Points"] };
+const DEV_SECTIONS = { NBA: ["Points"], NFL: ["Anytime TD"] };
 // The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
 const DEV = location.pathname.includes("/dev/");
 const NS = DEV ? "dev:" : "";
