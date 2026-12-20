@@ -18,7 +18,7 @@ const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "
 
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
-const DEV_SECTIONS = { NBA: ["Points"], NFL: ["Anytime TD"] };
+const DEV_SECTIONS = { NBA: ["Points", "Shadow"], NFL: ["Anytime TD"] };
 const CLAUDE_SPORTS = { nba: "NBA", nfl: "NFL", cfb: "College FB", cbb: "College BB", nhl: "NHL" };
 // Pills on the dev-only Claude tab: All, NBA, NFL, plus any other sport Claude has bet.
 const claudePills = () => ["All", "NBA", "NFL", ...Object.keys(CLAUDE_SPORTS).filter((k) => !["nba", "nfl"].includes(k) &&
@@ -409,6 +409,33 @@ function pointsView(sport, b) {
   return h;
 }
 
+// ---------- Shadow model (paper only, dev only) ----------
+// A test version of the NBA model built from which players play and their minutes. It logs right after
+// every live log, on the same lines and injury news, so the two can be compared game by game.
+function shadowView(sport, b) {
+  const sh = b.shadow;
+  const by = (r, m) => (m == null || m === "" ? "" : m >= 0 ? `${r.home} by ${(+m).toFixed(1)}` : `${r.away} by ${(-m).toFixed(1)}`);
+  let h = `<div class="banner warn">🧪 <b>Shadow model, paper only.</b> A new version of the NBA model that rates teams by which players are playing and how many minutes they get. In past seasons it missed by less than the live model (and still a bit more than the books). It runs next to the live model on the same lines and injury news. The live picks don't change. Don't bet these.</div>`;
+  if (!sh) return h + `<p class="muted">Nothing logged yet. The shadow logs right after the live model's next log.</p>`;
+  h += `<h2>Tonight</h2>` + table(sh.tonight.map((r) => ({ Time: startText(r), Game: r.game, Book: by(r, r.line),
+    Shadow: by(r, r.shadow_margin), Live: by(r, r.live_margin), "Shadow pick": r.pick || "—",
+    Total: r.total_line ?? "", "Shadow tot": r.shadow_total != null ? (+r.shadow_total).toFixed(1) : "", "Live tot": r.live_total != null ? (+r.live_total).toFixed(1) : "",
+    "Total pick": r.total_pick || "—", [`Home win %`]: pct0(r.home_win_pct) })));
+  h += note("<b>Book</b> is the line when the shadow logged. A pick needs a 3+ point gap on spreads or 4.5+ on totals, same as the live model.");
+  h += `<h2>Shadow vs live vs book</h2>`;
+  const s = sh.score;
+  if (!s) return h + `<p class="muted small">No finished games yet. Results fill in after each game ends.</p>`;
+  const cmp = (m) => `<div class="tiles">` + tile("Shadow miss", m.shadow_miss.toFixed(2), "avg pts") + tile("Live miss", m.live_miss.toFixed(2), "avg pts") +
+    tile("Book miss", m.book_miss.toFixed(2), "avg pts") + tile("Shadow closer", `${m.shadow_closer} of ${m.n}`, "games vs live") + `</div>` +
+    note(`Shadow picks: ${m.wins}–${m.losses}${m.wins + m.losses ? ` (${(100 * m.wins / (m.wins + m.losses)).toFixed(1)}%)` : ""}. Break-even is 52.4%.`);
+  h += `<h3>Spreads (${s.spread.n} games)</h3>` + cmp(s.spread) + `<h3>Totals (${s.total.n} games)</h3>` + cmp(s.total);
+  h += note("Lower miss is better. The shadow earns a place only if it keeps missing by less than the live model over a few hundred games (the backtest said about 0.15 pts less on spreads), and gets close to the book.");
+  h += `<details><summary>Recent games (newest 60)</summary>` + table(sh.recent.map((r) => ({ Date: md(r.date), Game: r.game,
+    Final: `${r.away_pts}–${r.home_pts}`, Book: by(r, r.line), Shadow: by(r, r.shadow_margin), Live: by(r, r.live_margin),
+    "Shadow pick": r.pick || "—", Total: `${r.away_pts + r.home_pts} (line ${r.total_line ?? "?"})` }))) + `</details>`;
+  return h;
+}
+
 // ---------- Claude's own picks (paper test, dev only) ----------
 async function loadClaude() {
   // GitHub's API has the newest copy right away; the raw link can lag up to 5 minutes, so it's only the backup.
@@ -668,7 +695,7 @@ function render(msg = "") {
     else {
       const b = DATA.sports[tab]; const v = state.view[tab];
       if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
-      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView }[v](tab, b);
+      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView, Shadow: shadowView }[v](tab, b);
     }
   }
   $("#main").innerHTML = h;
