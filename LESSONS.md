@@ -20,6 +20,12 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-20 evening: HOU ML -205 (1u) LOST 16-10 to JAX with Ewers at QB; closed -188 (line moved against us ~1.5 pts of
+  win prob). The reverse-line-move read was wrong or just a loss: a -205 fav loses ~1 in 3. DET ML (0.75u, +102) now -108 at
+  DK before puck drop: good CLV, pending. Overall 3-4, bankroll 99.77u. Barttorvik still a browser-check page (2nd run in a row),
+  so used ESPN BPI vs DK as the screen: one small bet, MTST -10.5 -115 0.5u (BPI ~14, line moved our way). Track "BPI gap" bets
+  apart from "T-Rank gap". Passed NBA (Curry Q priced in, DET +3.5 SNF line moved early, public 79% DET, sharp on MIN), NHL
+  (NJ b2b but Hellebuyck fresh; EDM b2b; COL 3rd goalie Nabokov already priced at -395) and UCI@HAW (moved 3 pts to HAW).
 - 2026-12-20 morning: graded the 4 T-Rank-gap CBB spreads: 2-2 (+0.13u); CLV 0 avg (Tulsa +1, SDSU -1). Boise +17.5 lost
   by 26 (-0.75u; line went against us 2 pts, matches the watch-list note). Overall 3-3, +0.77u, bankroll 100.77u, CLV -0.33.
   Barttorvik schedule today showed only a "verifying your browser" page (old cached copy for Dec 18), so no T-Rank CBB
