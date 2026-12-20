@@ -20,6 +20,12 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-20 morning: graded the 4 T-Rank-gap CBB spreads: 2-2 (+0.13u); CLV 0 avg (Tulsa +1, SDSU -1). Boise +17.5 lost
+  by 26 (-0.75u; line went against us 2 pts, matches the watch-list note). Overall 3-3, +0.77u, bankroll 100.77u, CLV -0.33.
+  Barttorvik schedule today showed only a "verifying your browser" page (old cached copy for Dec 18), so no T-Rank CBB
+  bets this run; retry in the evening. Bets: DET ML +102 0.75u (TB road b2b, AHL goalie Sogaard likely, line already
+  moved our way) and HOU ML -205 1u vs JAX (Ewers for Lawrence; reverse line move vs 90% JAX tickets). Passed NBA
+  (no info edge; lines already moved on injuries) and the CIN-CAR 55.5 total (moved 8 pts, all explained by public data).
 - 2026-12-19 evening: no new grades (Boise still pending). Tried a new method: compare Barttorvik T-Rank game
   projections (WebFetch works; curl to barttorvik.com is blocked) against DK and bet the gaps of 2-6 pts with no
   injury news. 4 small CBB spreads (SDSU +5.5, GW -6.5, Tulsa +12.5, Washington +7.5; 2.25u total). Track this
