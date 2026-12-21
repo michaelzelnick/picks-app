@@ -20,6 +20,17 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-21 evening: graded APP -4.5 (0.5u) and UIW -1.5 (0.4u), the two BPI-gap bets: 1-1, -0.13u; CLV 0 and +1. Overall 6-5,
+  flat +0.52u, bankroll 100.84u, CLV avg -0.11 over 9.
+  METHOD TEST (new, useful): built opponent-adjusted ratings from this season's ESPN scores and tested them, using only earlier
+  games, against the DK line ESPN keeps for finished games (972 CBB since Nov 27, 271 NBA since Nov 10). Gaps between my rating and DK
+  did NOT win: CBB spread gaps of 4+ pts 183-189 (49.2%), CBB totals 4+ 267-266, NBA spreads 4+ 47-53, NBA totals 4+ 51-71. Following
+  or fading CBB spread moves of 1.5+ was also 50/50 (159-161). So don't size up on a power-rating gap, and "the line moved
+  against us" is no reason by itself to pass. BPI gaps couldn't be tested (ESPN drops the pregame number once a game ends).
+  Bets: PHI ML 0.5u (rested Woll), FGCU -4.5 0.4u and HOF -6.5 0.4u (BPI gap 3-5 pts, rotations checked in box scores).
+  Passed: STET ML (BPI likes them but top scorer Kuhl has missed 3 straight), SDST (line -8.5 to -4.5, Squires missing 2 games),
+  MIL-SA (Wemby/Fox/Vassell out, moved 4 pts already), NE-KC side. DeVito over ~157-161 pass yds looked interesting
+  (topped 160 in all 3 starts) but no DK price found, so no bet per the rules. Barttorvik blocked again (4th run).
 - 2026-12-21 morning: graded DET ML +102 (0.75u) WON (+0.77u) and MTST -10.5 (0.5u, BPI-gap bet) WON (+0.43u, CLV 0).
   Overall 5-4, flat +0.61u, bankroll 100.97u, CLV avg -0.29 over 7. Barttorvik still a browser-check page (3rd run).
   Bets (BPI-gap screen, small): APP -4.5 -110 0.5u at Grambling (BPI 73%), UIW -1.5 -109 0.4u vs New Orleans (BPI 68%;
