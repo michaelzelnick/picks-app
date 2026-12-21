@@ -20,6 +20,12 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-21 morning: graded DET ML +102 (0.75u) WON (+0.77u) and MTST -10.5 (0.5u, BPI-gap bet) WON (+0.43u, CLV 0).
+  Overall 5-4, flat +0.61u, bankroll 100.97u, CLV avg -0.29 over 7. Barttorvik still a browser-check page (3rd run).
+  Bets (BPI-gap screen, small): APP -4.5 -110 0.5u at Grambling (BPI 73%), UIW -1.5 -109 0.4u vs New Orleans (BPI 68%;
+  line ticked from -2.5 our way at lock). Passed: EKU +6.5 at Air Force (BPI 42% for EKU but line moved AF -5.5 to -6.5,
+  against BPI), both CFB bowls (WMU +7.5 to +14 after coach to Maryland + 4 DBs in portal; MTSU +4 to +7 with QB
+  Gagliano in portal: moves fully explained by news), WSH@TOR (both on b2b, ML moved -135 to -148 toward WSH).
 - 2026-12-20 evening: HOU ML -205 (1u) LOST 16-10 to JAX with Ewers at QB; closed -188 (line moved against us ~1.5 pts of
   win prob). The reverse-line-move read was wrong or just a loss: a -205 fav loses ~1 in 3. DET ML (0.75u, +102) now -108 at
   DK before puck drop: good CLV, pending. Overall 3-4, bankroll 99.77u. Barttorvik still a browser-check page (2nd run in a row),
