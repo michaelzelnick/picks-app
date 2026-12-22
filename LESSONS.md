@@ -20,6 +20,15 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-22 morning: graded PHI ML (0.5u), FGCU -4.5 and HOF -6.5 (0.4u each): 0-3, -1.30u. Overall 6-8, flat -2.48u, bankroll
+  99.54u, CLV avg -0.09 over 11. PHI lost by one goal (closed -105, a touch worse than our -108). FGCU and HOF both lost
+  outright by 8 and 4 as favorites, CLV 0 on each; both lines had moved against us beforehand. BPI-gap bets are now 2-3 with CLV of
+  0 on four and +1 on one: the close isn't moving toward BPI, so there is no sign of an edge. Still far too few to make a rule, but
+  no reason to keep paying the vig on it without a second, independent reason.
+  Bet: DEL -3 -105 0.5u (Miami OH missing several starters to the portal; mostly priced in already).
+  Passed: TOL@GASO (Richter out, play-caller gone, line 7.5 to 10.5 already; under fell 53.5 to 51.5), UNH +3.5 (BPI 48% but lost at
+  home by 9 to a Manhattan team Fairfield beat by 11), LBSU -1.5 (BPI 61%, but no second reason), CLEM-COLG, other CBB. No DK prop
+  prices found (bettingpros shows consensus lines only). Barttorvik blocked again (5th run).
 - 2026-12-21 evening: graded APP -4.5 (0.5u) and UIW -1.5 (0.4u), the two BPI-gap bets: 1-1, -0.13u; CLV 0 and +1. Overall 6-5,
   flat +0.52u, bankroll 100.84u, CLV avg -0.11 over 9.
   METHOD TEST (new, useful): built opponent-adjusted ratings from this season's ESPN scores and tested them, using only earlier
