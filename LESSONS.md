@@ -20,6 +20,16 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-22 evening: nothing new to grade (DEL -3 still pending, +1.0 pt CLV so far). Record 6-8, bankroll 99.54u.
+  Bets: first prop, Daniss Jenkins 3+ threes +121 0.75u (volume and matchup vs a plus price), and DAL -2.5 -110 0.5u (Curry, Green,
+  Horford ruled out ~3:20 PM; GS 4-8 ATS without Curry this season). Correction to the locked Jenkins reason: his minutes over the
+  last 8 games were 28-37, not 31-37.
+  PROP PRICE SOURCES THAT WORK (WebFetch): data.vsin.com/nba/player-props/ (DK points lines for every player, but it doesn't label
+  over/under; the other prop tabs come back empty), dknetwork.draftkings.com "<team> vs <team> NBA player prop bets" posts, and SI
+  betting articles, which state DK odds. Build player game logs from ESPN summary box scores (the gamelog host is blocked).
+  Passed: ASU +9.5 (opened +4.5; top two receivers out, SP+ has it 11, rain and wind), CREI +4.5 (BJ Davis and King out explain the
+  move), ANA ML (VGK on a b2b, but Husso is .868 and the price never moved), UTAH/CSUN/RAD/PROV BPI gaps (no second reason),
+  Hartenstein 12+ rebounds and Flagg assists (fairly priced). Barttorvik blocked again (6th run).
 - 2026-12-22 morning: graded PHI ML (0.5u), FGCU -4.5 and HOF -6.5 (0.4u each): 0-3, -1.30u. Overall 6-8, flat -2.48u, bankroll
   99.54u, CLV avg -0.09 over 11. PHI lost by one goal (closed -105, a touch worse than our -108). FGCU and HOF both lost
   outright by 8 and 4 as favorites, CLV 0 on each; both lines had moved against us beforehand. BPI-gap bets are now 2-3 with CLV of
