@@ -20,6 +20,15 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-23 evening: nothing new to grade (GTWN +13.5 still pending). Record 7-9, props 1-0, bankroll 100.40u.
+  Bet: HALL +7.5 -103 1u (SJU's Ian Jackson ruled out today, plus T-Rank and BPI both near 5; "fresh news" bucket), and three points
+  overs that share one idea, bigger roles because teammates are out: LaMelo Ball 22.5 -109 0.75u, Devin Booker 28.5 -113 0.75u,
+  Ryan Rollins 16.5 -108 0.5u. Track these as an "injury role" prop bucket. Ball and Rollins are in the same game, so a blowout hurts both.
+  Price check: the VSIN page's DK prices ticked between two looks, so it is live, but it does not label over/under and it keeps stale rows
+  for players already ruled out. Treating the price as the over fits Gafford (VSIN -120, Covers showed DK under at -101).
+  Passed: GS@LAC (Green out, Curry still questionable), OKC@NO (moved 4 pts on injuries), UTAH@NY (waiting on Brunson), the three
+  bowls (coach, QB and portal news all public and in the line; ORST FPI 70% but backup QB already started the last three), Jenkins 15.5
+  (-127, fresh news is gone and he played 36 min last night). Action Network, dknetwork "most bet" and cleatz pages were blocked.
 - 2026-12-23 morning: graded DEL -3 (0.5u) LOST 28-9 (closed -4, +1.0 CLV), Jenkins 3+ threes +121 (0.75u) WON with 5 (+0.91u),
   DAL -2.5 (0.5u) WON by 10 (+0.45u, closed -3.5, +1.0 CLV). Singles 7-9, props 1-0, bankroll 100.40u, CLV avg +0.08 over 13.
   DEL is a reminder that beating the close on a bowl with portal exits doesn't make the read right: the "depleted" team won by 19.
