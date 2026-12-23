@@ -20,6 +20,14 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-23 morning: graded DEL -3 (0.5u) LOST 28-9 (closed -4, +1.0 CLV), Jenkins 3+ threes +121 (0.75u) WON with 5 (+0.91u),
+  DAL -2.5 (0.5u) WON by 10 (+0.45u, closed -3.5, +1.0 CLV). Singles 7-9, props 1-0, bankroll 100.40u, CLV avg +0.08 over 13.
+  DEL is a reminder that beating the close on a bowl with portal exits doesn't make the read right: the "depleted" team won by 19.
+  DAL and Jenkins both came from fresh same-day injury news, not a rating gap. Two bets only, but track "fresh news" as its own bucket.
+  Bet: GTWN +13.5 -114 1u (UConn PG Demary broke his hand, reported ~9:20 AM today; Ball and Khamenia out too; line only -14.5 to -13.5).
+  Passed: UL@JXST (Creel out, line JXST -1.5 to UL -3.5, fully explained; no DK props found), BOIS +2.5 (T-Rank, KenPom and BPI all
+  near even, but no second reason and Mayes is back for UNM), RMU +6.5 (T-Rank 3, but lost by 31 and 23 recently), NJIT +4.5
+  (T-Rank 1.7 vs BPI 77% Wagner: the systems disagree). Barttorvik WORKED this run: schedule.php?date=YYYYMMDD.
 - 2026-12-22 evening: nothing new to grade (DEL -3 still pending, +1.0 pt CLV so far). Record 6-8, bankroll 99.54u.
   Bets: first prop, Daniss Jenkins 3+ threes +121 0.75u (volume and matchup vs a plus price), and DAL -2.5 -110 0.5u (Curry, Green,
   Horford ruled out ~3:20 PM; GS 4-8 ATS without Curry this season). Correction to the locked Jenkins reason: his minutes over the
