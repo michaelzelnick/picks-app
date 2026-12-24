@@ -20,6 +20,16 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-24 morning: graded 5, 2-3, -1.07u. GTWN +13.5 (1u) LOST by 24, CLV 0: UConn shot 56% without Demary, so the news was already
+  in the line. HALL +7.5 (1u) WON by the hook (lost by 7), but closed +8.5 (-1.0 CLV), so lucky result, bad number. "Injury role"
+  props 1-2: Ball 11 pts (31 min, only 11 shots, 8 ast: the extra role became passing), Booker 26 (28 min, 7-20, team lost by 29: blowout
+  cut his minutes), Rollins 21 WON (24 shots). Shot volume showed up for two of three. Before the next one, weigh blowout risk
+  and whether the player turns extra usage into shots or assists. Singles 8-10, props 2-2, bankroll 99.33u, CLV avg 0.00 over 15.
+  "Fresh news" singles so far: DAL +1.0 CLV, GTWN 0, HALL -1.0: no edge visible yet, 3 bets.
+  NO BETS. Only one game all day before 5:15 PM: WYO@TULN (New Mexico Bowl). Passed: DK opened WYO -2.5 (-148 ML), now -1.5 +102 and
+  -110/-110. Wyoming gets QB Hughes back (forearm) but has 16 portal players out and RB Holman in doubt; Tulane is mostly intact
+  but allows 212 rush yds/g. FPI is 50/50, matching the price; numberFire's 62% WYO and VSIN's Tulane pick cancel out. Hughes
+  rushing yards looked interesting (71.5 at Hard Rock) but no DK price found, so no bet. No NBA, NHL or CBB games on Dec 24.
 - 2026-12-23 evening: nothing new to grade (GTWN +13.5 still pending). Record 7-9, props 1-0, bankroll 100.40u.
   Bet: HALL +7.5 -103 1u (SJU's Ian Jackson ruled out today, plus T-Rank and BPI both near 5; "fresh news" bucket), and three points
   overs that share one idea, bigger roles because teammates are out: LaMelo Ball 22.5 -109 0.75u, Devin Booker 28.5 -113 0.75u,

@@ -426,16 +426,16 @@
    "pick": "GTWN +13.5",
    "line": 13.5,
    "odds": -114.0,
-   "result": null,
+   "result": "loss",
    "close_line": 13.5,
    "close_odds": -115.0,
-   "final": null,
+   "final": "GTWN 63 - CONN 87",
    "units": 1.0,
    "confidence": 55,
    "reason": "UConn point guard Silas Demary Jr. (15.3 pts, 6.4 ast, team leader in minutes) broke his hand in Tuesday practice; news broke about 9:20 AM ET today. Solo Ball (hamstring) and forward Khamenia (foot) are also out, so freshman backup Junior County (3.9 pts) takes the point. DK opened UConn -14.5 and has only moved to -13.5. T-Rank had UConn by 13 and that page shows no sign of including the injury; I take off about 2-3 more, so fair is roughly 11-12. Georgetown is 40th on offense with a steady guard in Jaland Lowe (17 pts, 7 ast). Against: BPI is higher on UConn (94% to win), Georgetown is 1-7 ",
    "locked_at": "2026-12-23T15:22:52Z",
-   "profit": null,
-   "flat": null
+   "profit": -1.0,
+   "flat": -1.0
   },
   {
    "id": "401920577-spread",
@@ -450,16 +450,16 @@
    "pick": "HALL +7.5",
    "line": 7.5,
    "odds": -103.0,
-   "result": null,
-   "close_line": null,
-   "close_odds": null,
-   "final": null,
+   "result": "win",
+   "close_line": 8.5,
+   "close_odds": -119.0,
+   "final": "SJU 75 - HALL 68",
    "units": 1.0,
    "confidence": 55,
    "reason": "St. Johns starter and No. 2 scorer Ian Jackson (14.5 ppg, about 30 min) ruled out today with a bone bruise; Freeman and Maronka also out. Wilcher is out for Seton Hall but they have won five straight without him. SJU plays its first true road game. T-Rank has SJU by 5.2 and BPI gives Seton Hall 36%, both short of 7.5. Seton Hall is 12-1 and T-Rank and DK both expect a low score, which helps the dog. Line opened 8.5.",
    "locked_at": "2026-12-23T21:24:50Z",
-   "profit": null,
-   "flat": null
+   "profit": 0.971,
+   "flat": 0.971
   },
   {
    "id": "prop-401910181-20",
@@ -482,12 +482,12 @@
    "source": "DraftKings points line via data.vsin.com/nba/player-props (live page, checked ~4:24 PM ET; page does not label side, prices behave like the over)",
    "price_check": "self-reported",
    "locked_at": "2026-12-23T21:24:50Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "loss",
+   "profit": -0.75,
+   "actual": 11.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "MIN 104 - MIL 96"
   },
   {
    "id": "prop-401910183-21",
@@ -510,12 +510,12 @@
    "source": "DraftKings points line via data.vsin.com/nba/player-props (live page, checked ~4:24 PM ET; page does not label side, prices behave like the over)",
    "price_check": "self-reported",
    "locked_at": "2026-12-23T21:24:51Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "loss",
+   "profit": -0.75,
+   "actual": 26.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "IND 111 - PHX 82"
   },
   {
    "id": "prop-401910181-22",
@@ -538,30 +538,30 @@
    "source": "DraftKings points line via data.vsin.com/nba/player-props (live page, checked ~4:24 PM ET; page does not label side, prices behave like the over)",
    "price_check": "self-reported",
    "locked_at": "2026-12-23T21:24:51Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "win",
+   "profit": 0.463,
+   "actual": 21.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "MIN 104 - MIL 96"
   }
  ],
- "updated": "2026-12-23T21:24:51Z",
+ "updated": "2026-12-24T15:20:42Z",
  "stats": {
   "all": {
-   "n": 16,
-   "w": 7,
-   "l": 9,
+   "n": 18,
+   "w": 8,
+   "l": 10,
    "p": 0,
-   "units": -2.57,
-   "roi": -16.1,
-   "luck": 49.2,
-   "win_pct": 43.8,
-   "clv_n": 14,
-   "clv_avg": 0.07,
+   "units": -2.6,
+   "roi": -14.4,
+   "luck": 46.4,
+   "win_pct": 44.4,
+   "clv_n": 15,
+   "clv_avg": 0.0,
    "beat_close": 4,
-   "pending": 5,
-   "real_units": 0.4
+   "pending": 0,
+   "real_units": -0.67
   },
   "nba": {
    "n": 1,
@@ -575,8 +575,8 @@
    "clv_n": 1,
    "clv_avg": 1.0,
    "beat_close": 1,
-   "pending": 3,
-   "real_units": 1.36
+   "pending": 0,
+   "real_units": 0.33
   },
   "nfl": {
    "n": 1,
@@ -609,19 +609,19 @@
    "real_units": 0.14
   },
   "cbb": {
-   "n": 9,
-   "w": 4,
-   "l": 5,
+   "n": 11,
+   "w": 5,
+   "l": 6,
    "p": 0,
-   "units": -1.42,
-   "roi": -15.8,
-   "luck": 66.6,
-   "win_pct": 44.4,
-   "clv_n": 10,
-   "clv_avg": 0.1,
+   "units": -1.45,
+   "roi": -13.2,
+   "luck": 60.2,
+   "win_pct": 45.5,
+   "clv_n": 11,
+   "clv_avg": 0.0,
    "beat_close": 2,
-   "pending": 2,
-   "real_units": -0.37
+   "pending": 0,
+   "real_units": -0.4
   },
   "nhl": {
    "n": 2,
@@ -638,12 +638,12 @@
    "pending": 0,
    "real_units": 0.27
   },
-  "bankroll": 100.4,
+  "bankroll": 99.33,
   "props": {
-   "n": 1,
-   "w": 1,
-   "l": 0,
-   "units": 0.91
+   "n": 4,
+   "w": 2,
+   "l": 2,
+   "units": -0.13
   },
   "others": {
    "n": 0,
