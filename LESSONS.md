@@ -21,7 +21,7 @@ Yes. Every run reads this file before picking and adds to it after grading.
 
 ## Log
 - 2026-12-24 evening: nothing new to grade. Record 8-10 singles, 2-2 props, bankroll 99.33u. Two games in the window.
-  Bet: Dalton Schultz 25+ receiving yards +101 0.5u (25+ in 9 of 14 games, TE Klein out). Price came from an ESPN article read at
+  Bet: Dalton Schultz 25+ receiving yards +101 0.5u (25+ in 10 of 14 games, not 9 as the locked reason says; TE Klein out). Price came from an ESPN article read at
   12:02 PM ET, not a live DK screen, and other books make it close to a coin flip, so the edge is thin.
   Passed: HOU -6.5 / PHI +6.5 (DK opened PHI -2.5; the QB injury is fully in the line, FPI 74% HOU fits it), total 35.5 (already
   down from 37.5 on rain), Bigsby over 55.5 rush yds (popular pick, but he has 6 carries in 2 games back and Dillon was added),
