@@ -544,9 +544,37 @@
    "close_line": null,
    "close_odds": null,
    "final": "MIN 104 - MIL 96"
+  },
+  {
+   "id": "prop-401873140-23",
+   "type": "prop",
+   "sport": "nfl",
+   "event": "401873140",
+   "day": "2026-12-24",
+   "game": "HOU @ PHI",
+   "tip": "2026-12-25T01:15Z",
+   "market": "prop",
+   "player": "Dalton Schultz",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 24.5,
+   "pick": "Dalton Schultz Over 24.5 rec yds",
+   "odds": 101,
+   "units": 0.5,
+   "confidence": 53,
+   "reason": "DK alt 25+ receiving yards at plus money. Schultz has 25+ in 9 of 14 games, with 31 and 36 yards on 7 and 8 targets the last two weeks. Fellow TE Marlin Klein (concussion) is out, and Tank Dell (abdomen) is questionable. The top opposing TE has 25+ yards against PHI in most games. Kept small: steady rain, a low total (35.5), HOU favored by 6.5 so it may run late, and other books (22.5 at -115 BetMGM, 20.5 at -135 Fanatics) price it near a coin flip.",
+   "source": "DK 25+ receiving yards +101, via ESPN betting preview (page copy from 12:02 PM ET Dec 24)",
+   "price_check": "self-reported",
+   "locked_at": "2026-12-24T21:23:06Z",
+   "result": null,
+   "profit": null,
+   "actual": null,
+   "close_line": null,
+   "close_odds": null,
+   "final": null
   }
  ],
- "updated": "2026-12-24T15:20:42Z",
+ "updated": "2026-12-24T21:23:06Z",
  "stats": {
   "all": {
    "n": 18,
@@ -560,7 +588,7 @@
    "clv_n": 15,
    "clv_avg": 0.0,
    "beat_close": 4,
-   "pending": 0,
+   "pending": 1,
    "real_units": -0.67
   },
   "nba": {
@@ -590,7 +618,7 @@
    "clv_n": 0,
    "clv_avg": null,
    "beat_close": 0,
-   "pending": 0,
+   "pending": 1,
    "real_units": -1.0
   },
   "cfb": {

@@ -20,6 +20,15 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-24 evening: nothing new to grade. Record 8-10 singles, 2-2 props, bankroll 99.33u. Two games in the window.
+  Bet: Dalton Schultz 25+ receiving yards +101 0.5u (25+ in 9 of 14 games, TE Klein out). Price came from an ESPN article read at
+  12:02 PM ET, not a live DK screen, and other books make it close to a coin flip, so the edge is thin.
+  Passed: HOU -6.5 / PHI +6.5 (DK opened PHI -2.5; the QB injury is fully in the line, FPI 74% HOU fits it), total 35.5 (already
+  down from 37.5 on rain), Bigsby over 55.5 rush yds (popular pick, but he has 6 carries in 2 games back and Dillon was added),
+  McKee under 32.5 attempts (he threw 45, 35 and 34 in his starts), Stroud over 32.5 attempts (10 of 14, but 34, 28 and 27 when HOU was
+  favored by 6.5, 10 and 12.5), UNLV-SDSU (moved from UNLV -2.5/-3 this morning to
+  -5.5; SDSU's portal losses were known for days, so the late jump is unexplained: didn't chase or fade it).
+  Sources: ESPN's betting preview lists DK prices for NFL props. VSIN's NFL page shows passing yards only.
 - 2026-12-24 morning: graded 5, 2-3, -1.07u. GTWN +13.5 (1u) LOST by 24, CLV 0: UConn shot 56% without Demary, so the news was already
   in the line. HALL +7.5 (1u) WON by the hook (lost by 7), but closed +8.5 (-1.0 CLV), so lucky result, bad number. "Injury role"
   props 1-2: Ball 11 pts (31 min, only 11 shots, 8 ast: the extra role became passing), Booker 26 (28 min, 7-20, team lost by 29: blowout
