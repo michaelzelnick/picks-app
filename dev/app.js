@@ -18,7 +18,7 @@ const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "
 
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
-const DEV_SECTIONS = { NBA: ["Points", "Shadow"], NFL: ["Anytime TD"] };
+const DEV_SECTIONS = { NBA: ["+EV", "Points", "Shadow"], NFL: ["+EV", "Anytime TD"] };
 const CLAUDE_SPORTS = { nba: "NBA", nfl: "NFL", cfb: "College FB", cbb: "College BB", nhl: "NHL" };
 // Pills on the dev-only Claude tab: All, NBA, NFL, plus any other sport Claude has bet.
 const claudePills = () => ["All", "NBA", "NFL", ...Object.keys(CLAUDE_SPORTS).filter((k) => !["nba", "nfl"].includes(k) &&
@@ -436,6 +436,36 @@ function shadowView(sport, b) {
   return h;
 }
 
+// ---------- +EV paper log (dev only): DraftKings' price vs Pinnacle's fair price ----------
+function plusEvView(sport, b) {
+  const e = b.plus_ev;
+  const price = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
+  const ev = (v) => (v == null ? "—" : sgn(v * 100, 1) + "%");
+  let h = `<div class="banner warn">🧪 <b>Paper only.</b> This looks for bets where DraftKings pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. It has nothing to do with the model's picks. Most days there will be none.</div>`;
+  if (!e) return h + `<p class="muted">No ${sport} prices checked yet. It checks once a day, within 3 hours of the first game.</p>`;
+  const open = e.list.filter((r) => r.result === "upcoming" || r.result === "live"), done = e.list.filter((r) => GRADED.has(r.result));
+  h += `<h2>Open paper bets (${open.length})</h2>`;
+  h += open.length ? `<div class="cards">` + open.map((r) => `<div class="card"><div class="card-top"><span>${esc(r.game)}</span><span>${r.result === "live" ? RESULT.live : esc(startText({ tip: r.tip, date: r.tip }))}</span></div>` +
+      `<div class="card-mid"><div><div class="card-pick">${esc(r.bet)}</div><div class="card-price">DraftKings ${price(r.dk)} · fair price ${price(r.fair)}</div></div>` +
+      `<div class="card-pct">${ev(r.ev)}<span>edge when found</span></div></div>` +
+      `<div class="chips"><span class="chip">Pinnacle ${price(r.pin)}</span><span class="chip">${r.close_ev == null ? "Closing check: not yet" : `At the close: ${ev(r.close_ev)}`}</span></div></div>`).join("") + `</div>`
+    : `<p class="muted small">None right now.</p>`;
+  h += `<h2>Last check</h2>` + note(`${esc(startText({ tip: e.last_scan, date: e.last_scan }))}. The best DraftKings prices it found, best first.`);
+  h += table(e.best.map((r) => ({ Bet: r.bet, Edge: ev(r.ev), DK: price(r.dk), Fair: price(r.fair), Game: r.game,
+    Note: { bet: "Paper bet", "old price": "Skipped: old price", "too big": "Skipped: too good to be true" }[r.status] || "" })));
+  h += note(`<b>Edge</b> is what you'd make or lose per $100 bet if Pinnacle's fair price is right. −4% means losing about $4. It logs a paper bet at +${(e.min_ev * 100).toFixed(0)}% or better.`);
+  h += `<h2>Is it working?</h2><div class="tiles">` + tile("Edge at the close", ev(e.close_avg), e.closed ? `${e.close_good} of ${e.closed} still good` : "no closing checks yet") +
+    tile("Paper bets", e.bets, `from ${e.compared} prices, ${e.games} game${e.games === 1 ? "" : "s"}`) +
+    tile("Record", e.wins + e.losses + e.pushes ? `${e.wins}–${e.losses}${e.pushes ? `–${e.pushes}` : ""}` : "—", "1 unit each") +
+    tile("Units", e.wins + e.losses + e.pushes ? sgn(e.units, 1) : "—", "paper profit") + `</div>`;
+  h += note(`<b>Edge at the close</b> is the number to watch. It asks whether the bets still looked good at Pinnacle's last price before the game. The record is mostly luck until there are thousands of bets.${e.set_aside ? ` ${e.set_aside} price${e.set_aside === 1 ? " was" : "s were"} set aside as old or too good to be true.` : ""}`);
+  h += `<h3 style="margin-top:14px">How good are DraftKings' prices?</h3>` + table(e.groups.map((g) => ({ "Compared with fair": g.group, Prices: g.n, Share: pct0(g.n / e.compared) })));
+  if (done.length) h += `<details><summary>Finished paper bets (newest ${done.length})</summary>` + table(done.map((r) => ({ Date: md(r.tip.slice(0, 10)), Bet: r.bet, Result: RESULT[r.result],
+    DK: price(r.dk), Edge: ev(r.ev), "At close": ev(r.close_ev) + (r.moved ? "*" : ""), Units: sgn(r.units, 2), Game: r.game }))) +
+    note("* Pinnacle's number had moved by the close, so this edge is estimated.") + `</details>`;
+  return h;
+}
+
 // ---------- Claude's own picks (paper test, dev only) ----------
 async function loadClaude() {
   // GitHub's API has the newest copy right away; the raw link can lag up to 5 minutes, so it's only the backup.
@@ -695,7 +725,7 @@ function render(msg = "") {
     else {
       const b = DATA.sports[tab]; const v = state.view[tab];
       if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
-      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView, Shadow: shadowView }[v](tab, b);
+      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView, Shadow: shadowView, "+EV": plusEvView }[v](tab, b);
     }
   }
   $("#main").innerHTML = h;
