@@ -437,11 +437,34 @@ function shadowView(sport, b) {
 }
 
 // ---------- +EV paper log (dev only): DraftKings' price vs Pinnacle's fair price ----------
+const evPrice = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
+const evPct = (v) => (v == null ? "—" : sgn(v * 100, 1) + "%");
+const EV_NOTE = { bet: "Paper bet", "old price": "Skipped: old price", "too big": "Skipped: too good to be true" };
 function plusEvView(sport, b) {
-  const e = b.plus_ev;
-  const price = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
-  const ev = (v) => (v == null ? "—" : sgn(v * 100, 1) + "%");
-  let h = `<div class="banner warn">🧪 <b>Paper only.</b> This looks for bets where DraftKings pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. It has nothing to do with the model's picks. Most days there will be none.</div>`;
+  const h = `<div class="banner warn">🧪 <b>Paper only.</b> This looks for bets where DraftKings pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. It has nothing to do with the model's picks. Most days there will be none.</div>`;
+  return sport === "NBA" ? h + `<h2>🏀 Player points</h2>` + evPointsView(b.plus_ev_points) + `<h2 style="margin-top:30px">🏀 Game lines</h2>` + evGamesView(sport, b.plus_ev) : h + evGamesView(sport, b.plus_ev);
+}
+// Player points: both books' lines are saved once, shortly before tip, so there's no separate closing check.
+function evPointsView(e) {
+  if (!e) return `<p class="muted small">No player points compared with Pinnacle yet. They're checked shortly before each game.</p>`;
+  const open = e.list.filter((r) => r.result === "upcoming" || r.result === "live"), done = e.list.filter((r) => !open.includes(r));
+  const n = e.wins + e.losses;
+  let h = `<h3>Open paper bets (${open.length})</h3>`;
+  h += open.length ? table(open.map((r) => ({ Bet: r.bet, Edge: evPct(r.ev), DK: evPrice(r.dk), Fair: evPrice(r.fair), Game: r.game, When: r.result === "live" ? "Started" : startText({ tip: r.tip, date: r.tip }) })))
+    : `<p class="muted small">None right now.</p>`;
+  h += `<div class="tiles" style="margin-top:10px">` + tile("Record", n ? `${e.wins}–${e.losses}${e.pushes ? `–${e.pushes}` : ""}` : "—", n ? `fair price expects ${e.expected_wins.toFixed(1)} wins` : "no finished bets yet") +
+    tile("Units", n ? sgn(e.units, 1) : "—", "paper profit, 1 unit each") + tile("Paper bets", e.bets, `from ${e.same_number} player lines`) +
+    tile("Average edge", evPct(e.avg_ev), "when found") + `</div>`;
+  h += note(`Pinnacle had lines on ${e.players} players so far, ${e.same_number} at the same number as DraftKings. Only those can be compared.${e.set_aside ? ` ${e.set_aside} set aside as old or too good to be true.` : ""}`);
+  h += note("The record is mostly luck until there are thousands of bets.");
+  h += `<details><summary>Best prices, ${esc(md(e.day))}</summary>` + table(e.best.map((r) => ({ Bet: r.bet, Edge: evPct(r.ev), DK: evPrice(r.dk), Fair: evPrice(r.fair), Game: r.game, Note: EV_NOTE[r.status] || "" }))) + `</details>`;
+  if (done.length) h += `<details><summary>Finished paper bets (newest ${done.length})</summary>` + table(done.map((r) => ({ Date: md(r.tip), Bet: r.bet, Scored: r.points,
+    Result: RESULT[r.result] || "Void", DK: evPrice(r.dk), Edge: evPct(r.ev), Units: r.units == null ? "" : sgn(r.units, 2), Game: r.game }))) + `</details>`;
+  return h;
+}
+function evGamesView(sport, e) {
+  const price = evPrice, ev = evPct;
+  let h = "";
   if (!e) return h + `<p class="muted">No ${sport} prices checked yet. It checks once a day, within 3 hours of the first game.</p>`;
   const open = e.list.filter((r) => r.result === "upcoming" || r.result === "live"), done = e.list.filter((r) => GRADED.has(r.result));
   h += `<h2>Open paper bets (${open.length})</h2>`;
@@ -452,7 +475,7 @@ function plusEvView(sport, b) {
     : `<p class="muted small">None right now.</p>`;
   h += `<h2>Last check</h2>` + note(`${esc(startText({ tip: e.last_scan, date: e.last_scan }))}. The best DraftKings prices it found, best first.`);
   h += table(e.best.map((r) => ({ Bet: r.bet, Edge: ev(r.ev), DK: price(r.dk), Fair: price(r.fair), Game: r.game,
-    Note: { bet: "Paper bet", "old price": "Skipped: old price", "too big": "Skipped: too good to be true" }[r.status] || "" })));
+    Note: EV_NOTE[r.status] || "" })));
   h += note(`<b>Edge</b> is what you'd make or lose per $100 bet if Pinnacle's fair price is right. −4% means losing about $4. It logs a paper bet at +${(e.min_ev * 100).toFixed(0)}% or better.`);
   h += `<h2>Is it working?</h2><div class="tiles">` + tile("Edge at the close", ev(e.close_avg), e.closed ? `${e.close_good} of ${e.closed} still good` : "no closing checks yet") +
     tile("Paper bets", e.bets, `from ${e.compared} prices, ${e.games} game${e.games === 1 ? "" : "s"}`) +
