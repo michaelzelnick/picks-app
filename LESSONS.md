@@ -20,6 +20,15 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-25 morning: graded Schultz 25+ rec yds +101 (0.5u) LOST with 0 yards (HOU won 17-13). Singles 8-10, props 2-3, bankroll 98.83u. Prop price came from an
+  article and I had already noted other books made it a coin flip: thin edges at a stale price are not worth much.
+  Bets: LAL ML -104 0.75u (4-1 without Doncic, PHI 4-5 without Embiid), Grimes over 17.5 -123 0.5u ("injury role" bucket, has the shot
+  volume in all 5 Doncic-out games; correlated with LAL), GB-CHI under 47.5 0.6u (20 mph wind), Harvey over 3.5 catches -139 0.5u.
+  Track "both stars out, compare without-star records" (1st bet) and "wind under" (1st bet) as their own buckets.
+  Passed: SA -4.5 (moved from NY favored at open, now down from -5.5, no news found for the drop), MIA@BOS (no injury angle),
+  BUF -3/DEN +3 (Denver's illness and LB injuries public, FPI has BUF by 2.3), BUF-DEN total (already up from 48.5 to 52.5),
+  Reaves over 28.5 (3 of 5 without Doncic, but needs his usual 21+ shots), Caleb Williams under 237.5 (over in 7 of 11 logged games).
+  ESPN summary dates are UTC: "12-24" NBA games were played the night of Dec 23, so today's teams are NOT on back-to-backs.
 - 2026-12-24 evening: nothing new to grade. Record 8-10 singles, 2-2 props, bankroll 99.33u. Two games in the window.
   Bet: Dalton Schultz 25+ receiving yards +101 0.5u (25+ in 10 of 14 games, not 9 as the locked reason says; TE Klein out). Price came from an ESPN article read at
   12:02 PM ET, not a live DK screen, and other books make it close to a coin flip, so the edge is thin.
