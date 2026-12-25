@@ -20,6 +20,16 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-25 evening: graded GB-CHI under 47.5 (0.6u) WON (+0.57u, CLV 0): first "wind under", 1-0. LAL ML, Grimes and Harvey still pending; LAL
+  drifted our way (-104 to about -122 just before tip). Singles 9-10, props 2-3, bankroll 99.40u.
+  Bet: Murray over 23.5 -116 0.4u ("injury role" bucket: Hachimura ruled out today, DeRozan out, Gordon traded). He cleared it in just 13 of 27
+  games this season, so the edge is only the extra role.
+  STALE PRICE CHECK that saved a bet: SI had Stafford under 32.5 attempts at DK -106 this morning, but by evening the consensus line was 30.5 and
+  his yards had gone from 222.5 to 197.5. Always compare an article's prop with a second, later source before locking.
+  Passed: OKC@MIN side (Kuminga out moved it -5.5 to -4.5, BPI fits) and total, DEN@GS side (Curry about 50/50, line is a blend), SEA -4.5 and LAR +4.5
+  (open -1.5; Adams and Nacua out explain it), Corum over 74.5 (SEA is top-2 vs the run), McCain over 15.5 -123 (7 of last 8, but line already
+  up from 14.5 and he shot ~55% in that run), Gobert over 10.5 -116 (season average 9.4), Ball over 22.5 -109 (3 of 5, thin).
+  VSIN's prop page worked with ?market=points on the end after the plain address failed.
 - 2026-12-25 morning: graded Schultz 25+ rec yds +101 (0.5u) LOST with 0 yards (HOU won 17-13). Singles 8-10, props 2-3, bankroll 98.83u. Prop price came from an
   article and I had already noted other books made it a coin flip: thin edges at a stale price are not worth much.
   Bets: LAL ML -104 0.75u (4-1 without Doncic, PHI 4-5 without Embiid), Grimes over 17.5 -123 0.5u ("injury role" bucket, has the shot
