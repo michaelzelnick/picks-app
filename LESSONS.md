@@ -20,6 +20,16 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-26 morning: graded 4 from Christmas, 3-1. LAL ML (0.75u) LOST by 22 even though it closed -131 (we had -104): the price beat was real, but
+  the read ("LA copes better without its star") rested on 5- and 9-game samples and was wrong by a mile. Grimes over 17.5 WON (18, by the hook), Harvey
+  over 3.5 catches WON (5), Murray over 23.5 WON (27). Singles 9-11, props 5-3 (+0.48u), bankroll 99.76u. "Injury role" props now 3-2 (Rollins, Grimes,
+  Murray won; Ball, Booker lost). "Both stars out" 0-1. Props can't get CLV, so 5-3 says little yet.
+  Bets: Warren over 43.5 rec yds -110 0.6u and Richardson over 49.5 rush yds -112 0.4u (new bucket "prop vs bad matchup": CIN is worst in the league
+  against both TEs and running QBs; checked game by game in the box scores), Miller over 22.5 -106 0.4u (injury role).
+  Passed: IND +9.5 (FPI says 4.5, but CJ Allen and Stewart went on IR and BPI/FPI gaps alone haven't paid), Burrow over 298.5 (4 of 14 games this season),
+  UVA-NU (Chiles ruled out, UVA has 12 out, total up 42.5 to 44.5 anyway), JMU -8.5 (opened -2.5, Pitt QB and OL losses fully in it),
+  UNC -7.5 / under 46.5 (opened -4 / 48.5, Illinois down to 3rd or 4th QB, all public), POR@WSH (Davis and Morant both questionable),
+  IND@UTAH (Markkanen questionable). No CBB games on the board. open-meteo and the NBA injury PDF host are blocked here.
 - 2026-12-25 evening: graded GB-CHI under 47.5 (0.6u) WON (+0.57u, CLV 0): first "wind under", 1-0. LAL ML, Grimes and Harvey still pending; LAL
   drifted our way (-104 to about -122 just before tip). Singles 9-10, props 2-3, bankroll 99.40u.
   Bet: Murray over 23.5 -116 0.4u ("injury role" bucket: Hachimura ruled out today, DeRozan out, Gordon traded). He cleared it in just 13 of 27
