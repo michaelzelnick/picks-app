@@ -788,9 +788,65 @@
    "close_line": null,
    "close_odds": null,
    "final": null
+  },
+  {
+   "id": "prop-401873147-32",
+   "type": "prop",
+   "sport": "nfl",
+   "event": "401873147",
+   "day": "2026-12-26",
+   "game": "WSH @ MIN",
+   "tip": "2026-12-27T01:00Z",
+   "market": "prop",
+   "player": "Justin Jefferson",
+   "stat": "receptions",
+   "side": "over",
+   "line": 6.5,
+   "pick": "Justin Jefferson Over 6.5 receptions",
+   "odds": -141,
+   "units": 0.5,
+   "confidence": 61,
+   "reason": "In all 6 games Kirk Cousins has started he caught 7 or more: 9, 7, 8, 13, 7, 8 on 78 targets (13 a game). Washington has allowed the second-most passing yards and completions; top receivers against them had 8 (Lamb), 10 (Smith-Njigba), 11 (Nabers), 14 (Nacua) and 7 (Collins). Addison and Hockenson are healthy too, and he still drew 10+ targets in 5 of 6. Counterpoints: two of the six landed exactly on 7, Minnesota is a 7-point favorite so it may run late, and at -141 this needs 58.5%.",
+   "source": "DK 7+ receptions via SI betting (page read as of 12:38 PM ET Dec 26); same day BetMGM had over 6.5 at -145, BetRivers -135",
+   "price_check": "self-reported",
+   "locked_at": "2026-12-26T21:24:54Z",
+   "result": null,
+   "profit": null,
+   "actual": null,
+   "close_line": null,
+   "close_odds": null,
+   "final": null
+  },
+  {
+   "id": "prop-401910193-33",
+   "type": "prop",
+   "sport": "nba",
+   "event": "401910193",
+   "day": "2026-12-26",
+   "game": "PHX @ DAL",
+   "tip": "2026-12-27T01:00Z",
+   "market": "prop",
+   "player": "Devin Booker",
+   "stat": "points",
+   "side": "over",
+   "line": 29.5,
+   "pick": "Devin Booker Over 29.5 points",
+   "odds": -105,
+   "units": 0.4,
+   "confidence": 55,
+   "reason": "Injury-role bet. Brooks, Peat and Mark Williams are out and Gillespie (missed 5 straight) is questionable. In the 5 games without Gillespie he scored 40, 34, 35, 40 and 26 on 20 to 29 shots and 10 to 18 free throws. Dallas also lacks Irving, Washington and Lively. Close 2.5-point spread lowers blowout risk. Counterpoints: 13 of 30 over this number this season (26.5 average), Gillespie could return, 220.5 total has dropped 2, and he lost for us Wednesday in a 29-point blowout.",
+   "source": "DK via data.vsin.com/nba/player-props (read ~4:20 PM ET Dec 26; page does not label over/under). Another preview had 28.5 at -125",
+   "price_check": "self-reported",
+   "locked_at": "2026-12-26T21:24:54Z",
+   "result": null,
+   "profit": null,
+   "actual": null,
+   "close_line": null,
+   "close_odds": null,
+   "final": null
   }
  ],
- "updated": "2026-12-26T15:23:26Z",
+ "updated": "2026-12-26T21:24:55Z",
  "stats": {
   "all": {
    "n": 20,
@@ -804,7 +860,7 @@
    "clv_n": 16,
    "clv_avg": 0.0,
    "beat_close": 4,
-   "pending": 3,
+   "pending": 5,
    "real_units": -0.24
   },
   "nba": {
@@ -819,7 +875,7 @@
    "clv_n": 1,
    "clv_avg": 1.0,
    "beat_close": 1,
-   "pending": 1,
+   "pending": 2,
    "real_units": 0.33
   },
   "nfl": {
@@ -834,7 +890,7 @@
    "clv_n": 1,
    "clv_avg": 0.0,
    "beat_close": 0,
-   "pending": 2,
+   "pending": 3,
    "real_units": -0.57
   },
   "cfb": {

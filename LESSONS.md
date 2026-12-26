@@ -20,6 +20,15 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-26 evening: nothing new to grade (Miller, Warren and Richardson still playing). Singles 9-11, props 5-3, bankroll 99.76u.
+  Bets: Jefferson over 6.5 catches -141 0.5u (7+ in all 6 Cousins starts, 13 targets a game; new bucket "volume prop with a QB split") and
+  Booker over 29.5 pts -105 0.4u (injury role; 4 of 5 over without Gillespie, who is questionable).
+  CHECK WHO IS COMING BACK, not just who is out: Tre Jones over 10.5 looked great (21 of 30, 9 of last 10), but rookie Caleb Wilson
+  returns tonight and Jones was only 6 of 10 (10.6 avg) with him playing. Also passed: Murray-Boyles over 14.5 -102 (20, 22, 14 as a
+  starter, but Poeltl is questionable and would send him to the bench), Daniels under 195.5 pass yds -112 (other books already 188.5, so the
+  price looks stale, and he topped it in 6 of 10 full games), MIN -7 (up from -2.5, FPI about 5.6), both bowls (Minnesota QB gone and
+  OC fired, CMU missing receivers, all public; MRSH -2.5 to -7), TOR at MTL (MTL -192 to -148, Demidov out and Dobes in net explain it),
+  NBA sides and the other NHL games (no news the line had missed). No CBB on the board.
 - 2026-12-26 morning: graded 4 from Christmas, 3-1. LAL ML (0.75u) LOST by 22 even though it closed -131 (we had -104): the price beat was real, but
   the read ("LA copes better without its star") rested on 5- and 9-game samples and was wrong by a mile. Grimes over 17.5 WON (18, by the hook), Harvey
   over 3.5 catches WON (5), Murray over 23.5 WON (27). Singles 9-11, props 5-3 (+0.48u), bankroll 99.76u. "Injury role" props now 3-2 (Rollins, Grimes,
