@@ -726,12 +726,12 @@
    "source": "DK via ESPN betting preview (published 9:04 AM ET Dec 26); BettingPros same morning has DK 40+ at -133",
    "price_check": "self-reported",
    "locked_at": "2026-12-26T15:23:26Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "win",
+   "profit": 0.545,
+   "actual": 83.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "CIN 41 - IND 23"
   },
   {
    "id": "prop-401873145-30",
@@ -754,12 +754,12 @@
    "source": "DK via ESPN betting preview (published 9:04 AM ET Dec 26); BettingPros has DK 50+ at -110",
    "price_check": "self-reported",
    "locked_at": "2026-12-26T15:23:26Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "win",
+   "profit": 0.357,
+   "actual": 83.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "CIN 41 - IND 23"
   },
   {
    "id": "prop-401910188-31",
@@ -782,12 +782,12 @@
    "source": "DK via data.vsin.com/nba/player-props (read ~10:25 AM ET Dec 26; page does not label over/under)",
    "price_check": "self-reported",
    "locked_at": "2026-12-26T15:23:26Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "loss",
+   "profit": -0.4,
+   "actual": 19.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "CHA 111 - ATL 107"
   },
   {
    "id": "prop-401873147-32",
@@ -810,12 +810,12 @@
    "source": "DK 7+ receptions via SI betting (page read as of 12:38 PM ET Dec 26); same day BetMGM had over 6.5 at -145, BetRivers -135",
    "price_check": "self-reported",
    "locked_at": "2026-12-26T21:24:54Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "loss",
+   "profit": -0.5,
+   "actual": 6.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "WSH 17 - MIN 10"
   },
   {
    "id": "prop-401910193-33",
@@ -838,6 +838,34 @@
    "source": "DK via data.vsin.com/nba/player-props (read ~4:20 PM ET Dec 26; page does not label over/under). Another preview had 28.5 at -125",
    "price_check": "self-reported",
    "locked_at": "2026-12-26T21:24:54Z",
+   "result": "win",
+   "profit": 0.381,
+   "actual": 31.0,
+   "close_line": null,
+   "close_odds": null,
+   "final": "PHX 109 - DAL 117"
+  },
+  {
+   "id": "prop-401873144-34",
+   "type": "prop",
+   "sport": "nfl",
+   "event": "401873144",
+   "day": "2026-12-27",
+   "game": "CAR @ PIT",
+   "tip": "2026-12-27T18:00Z",
+   "market": "prop",
+   "player": "Bryce Young",
+   "stat": "rush_yds",
+   "side": "under",
+   "line": 3.5,
+   "pick": "Bryce Young Under 3.5 rush yds",
+   "odds": -108,
+   "units": 0.6,
+   "confidence": 56,
+   "reason": "He finished with 3 or fewer rushing yards in 8 of 14 games, and in 7 of his last 10. He had no carries at all in 5 games. Pittsburgh starts Will Howard in his NFL debut and Carolina is a 3-point favorite, so a lead could bring kneel-downs, which subtract yards (he has finished at -2 and -3 that way). Counterpoints: one scramble of 4+ yards loses it (9, 13 and 9 in three of the last seven), three QBs ran for 17+ on Pittsburgh this year, and the price is from last night, not a live DK screen.",
+   "source": "DK via covers.com Bryce Young page (odds stamped 4:02 PM ET Dec 26). A Yahoo/Action article published 7:05 PM ET that night had DK at under 4.5 -105; took the worse of the two",
+   "price_check": "self-reported",
+   "locked_at": "2026-12-27T15:25:12Z",
    "result": null,
    "profit": null,
    "actual": null,
@@ -846,7 +874,7 @@
    "final": null
   }
  ],
- "updated": "2026-12-26T21:24:55Z",
+ "updated": "2026-12-27T15:25:12Z",
  "stats": {
   "all": {
    "n": 20,
@@ -860,8 +888,8 @@
    "clv_n": 16,
    "clv_avg": 0.0,
    "beat_close": 4,
-   "pending": 5,
-   "real_units": -0.24
+   "pending": 1,
+   "real_units": 0.15
   },
   "nba": {
    "n": 2,
@@ -875,8 +903,8 @@
    "clv_n": 1,
    "clv_avg": 1.0,
    "beat_close": 1,
-   "pending": 2,
-   "real_units": 0.33
+   "pending": 0,
+   "real_units": 0.31
   },
   "nfl": {
    "n": 2,
@@ -890,8 +918,8 @@
    "clv_n": 1,
    "clv_avg": 0.0,
    "beat_close": 0,
-   "pending": 3,
-   "real_units": -0.57
+   "pending": 1,
+   "real_units": -0.17
   },
   "cfb": {
    "n": 3,
@@ -938,12 +966,12 @@
    "pending": 0,
    "real_units": 0.27
   },
-  "bankroll": 99.76,
+  "bankroll": 100.15,
   "props": {
-   "n": 8,
-   "w": 5,
-   "l": 3,
-   "units": 0.48
+   "n": 13,
+   "w": 8,
+   "l": 5,
+   "units": 0.86
   },
   "others": {
    "n": 0,

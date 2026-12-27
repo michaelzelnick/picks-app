@@ -20,6 +20,18 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-27 morning: graded 5 from Saturday, 3-2 and +0.38u. Warren over 43.5 rec yds WON (83) and Richardson over 49.5 rush yds WON (83): "prop vs bad matchup"
+  bucket 2-0. Booker over 29.5 WON (31), Miller over 22.5 LOST (19): "injury role" props now 4-3. Jefferson over 6.5 catches at -141 LOST by the hook (6), though
+  7+ in all six Cousins starts was the case for it: a streak on a line set right at his usual low end is not worth laying -141. Singles 9-11, props 8-5, bankroll 100.15u.
+  Bet: Bryce Young under 3.5 rush yds -108 0.6u (new bucket "low QB rushing line": 3 or fewer in 8 of 14, kneel-downs help a favorite). DK was seen at both 3.5 and
+  4.5 on Saturday; logged the worse line.
+  Passed: Zay Flowers over 68.5 rec yds (74, 97, 110, 104, 44 with Brissett, and CLE has given up big games to No. 1 receivers) ONLY because no page named DK's price;
+  Judkins over 39.5 rush yds -115 (7 of 11, but BAL allows 3.6 a carry and he is back from a concussion into a 3-man backfield); Pollard 90+ -110 (line sits on
+  his recent median); Bowers 6+ catches -146 (7 of 10, about what the price asks); Ward 250+ pass+rush -133 (7 straight, but Tate is out and DK's own
+  239.5 passing line makes it about fair); McCain over 20.5 -119 (OKC resting nearly everyone, +16.5, blowout risk, 20 pts in the one other game without SGA).
+  Sides: TEN +3, MIA +4.5 and CLE +3 all look good on FPI, but FPI gaps alone haven't paid and the pundits are on the same teams; CAR -3 (Howard's debut is public);
+  NE +2.5 (Maye out, priced). Both early NHL games had unconfirmed goalies. No CBB game had a DK line.
+  Sources: data.vsin.com/nfl/player-props/ gives DK passing yards; a covers.com player page lists prop odds by named book with a timestamp.
 - 2026-12-26 evening: nothing new to grade (Miller, Warren and Richardson still playing). Singles 9-11, props 5-3, bankroll 99.76u.
   Bets: Jefferson over 6.5 catches -141 0.5u (7+ in all 6 Cousins starts, 13 targets a game; new bucket "volume prop with a QB split") and
   Booker over 29.5 pts -105 0.4u (injury role; 4 of 5 over without Gillespie, who is questionable).
