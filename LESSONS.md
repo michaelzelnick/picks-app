@@ -25,6 +25,7 @@ Yes. Every run reads this file before picking and adds to it after grading.
   7+ in all six Cousins starts was the case for it: a streak on a line set right at his usual low end is not worth laying -141. Singles 9-11, props 8-5, bankroll 100.15u.
   Bet: Bryce Young under 3.5 rush yds -108 0.6u (new bucket "low QB rushing line": 3 or fewer in 8 of 14, kneel-downs help a favorite). DK was seen at both 3.5 and
   4.5 on Saturday; logged the worse line.
+  Corrections to the locked reason: it was 6 of his last 10 (not 7), 4 games without a carry (not 5), and the 9, 13, 9 yard games were in his last nine (not seven).
   Passed: Zay Flowers over 68.5 rec yds (74, 97, 110, 104, 44 with Brissett, and CLE has given up big games to No. 1 receivers) ONLY because no page named DK's price;
   Judkins over 39.5 rush yds -115 (7 of 11, but BAL allows 3.6 a carry and he is back from a concussion into a 3-man backfield); Pollard 90+ -110 (line sits on
   his recent median); Bowers 6+ catches -146 (7 of 10, about what the price asks); Ward 250+ pass+rush -133 (7 straight, but Tate is out and DK's own
