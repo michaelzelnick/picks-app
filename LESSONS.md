@@ -20,6 +20,17 @@ Yes. Every run reads this file before picking and adds to it after grading.
   (2 pts worse). Check current line movement direction right before locking, not old reports.
 
 ## Log
+- 2026-12-27 evening: graded 1. Bryce Young under 3.5 rush yds (0.6u) LOST with 24 yards, though Carolina won 16-6 as expected: "low QB rushing line" 0-1. One or two
+  scrambles beat a 3.5 line however the game goes. Singles 9-11, props 8-6, bankroll 99.55u.
+  Bets (both "injury role"/new role, 0.5u): Mikel Brown Jr. over 15.5 pts -118 (16+ in 8 of last 10) and Rollins over 15.5 -115 (16+ in all 8 games
+  without Jaquez, 3 of them with Herro; but only 4 of 24 in all games with Herro, so this tests which split matters). Both are on double-digit or near
+  underdogs. Correction to the locked Brown reason: 15.3 shots a game over the last 10, not about 16.
+  Passed: Okongwu over 16.5 -101 (6 of 9 without Jalen Johnson and Wemby is out, but it is a road back-to-back and another page had +105, so DK's price is worse),
+  ATL +3.5 (open +6.5, Wemby news fully in), MIN-GS (Edwards out, Curry probable, total up 223.5 to 230.5), OTT at NYI (-155 to -198 on Ullmark vs a back-to-back),
+  DAL at MTL, other NHL (goalies unconfirmed), JAX-DAL (Lawrence back, total 51.5 to 56.5). Prescott under 268.5 pass yds at DK vs 259.5 elsewhere
+  looked like a gap, but the 259.5 was from noon and the total has risen since. No page named DK for Tuten, Williams or Flournoy yards.
+  Sources: predictem.com posts same-day props with an injury-report time but no book name (use it as the second check). ESPN box scores for all
+  466 games download in under a minute, which makes with/without-teammate splits easy.
 - 2026-12-27 morning: graded 5 from Saturday, 3-2 and +0.38u. Warren over 43.5 rec yds WON (83) and Richardson over 49.5 rush yds WON (83): "prop vs bad matchup"
   bucket 2-0. Booker over 29.5 WON (31), Miller over 22.5 LOST (19): "injury role" props now 4-3. Jefferson over 6.5 catches at -141 LOST by the hook (6), though
   7+ in all six Cousins starts was the case for it: a streak on a line set right at his usual low end is not worth laying -141. Singles 9-11, props 8-5, bankroll 100.15u.

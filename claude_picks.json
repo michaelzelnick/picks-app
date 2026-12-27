@@ -866,6 +866,62 @@
    "source": "DK via covers.com Bryce Young page (odds stamped 4:02 PM ET Dec 26). A Yahoo/Action article published 7:05 PM ET that night had DK at under 4.5 -105; took the worse of the two",
    "price_check": "self-reported",
    "locked_at": "2026-12-27T15:25:12Z",
+   "result": "loss",
+   "profit": -0.6,
+   "actual": 24.0,
+   "close_line": null,
+   "close_odds": null,
+   "final": "CAR 16 - PIT 6"
+  },
+  {
+   "id": "prop-401910198-35",
+   "type": "prop",
+   "sport": "nba",
+   "event": "401910198",
+   "day": "2026-12-27",
+   "game": "BKN @ NY",
+   "tip": "2026-12-27T23:00Z",
+   "market": "prop",
+   "player": "Mikel Brown Jr.",
+   "stat": "points",
+   "side": "over",
+   "line": 15.5,
+   "pick": "Mikel Brown Jr. Over 15.5 points",
+   "odds": -118,
+   "units": 0.5,
+   "confidence": 56,
+   "reason": "Bigger role since Dec 2: 16+ in 8 of his last 10 games, 20.1 avg on about 16 shots a night. 5 of 6 over since Dec 13 with Randle and Murphy both playing, so it does not depend on them sitting. Season avg of 15.2 still seems to anchor the line. Traore is out, nobody notable returns. Risks: road back-to-back, 10.5-point underdog, and he had 12 on 4-17 on Wednesday.",
+   "source": "DK via data.vsin.com prop page, ~4:20 PM ET; the page does not label the side, over assumed (predictem lists over 15.5 -120)",
+   "price_check": "self-reported",
+   "locked_at": "2026-12-27T21:24:28Z",
+   "result": null,
+   "profit": null,
+   "actual": null,
+   "close_line": null,
+   "close_odds": null,
+   "final": null
+  },
+  {
+   "id": "prop-401910199-36",
+   "type": "prop",
+   "sport": "nba",
+   "event": "401910199",
+   "day": "2026-12-27",
+   "game": "MIL @ ORL",
+   "tip": "2026-12-27T23:00Z",
+   "market": "prop",
+   "player": "Ryan Rollins",
+   "stat": "points",
+   "side": "over",
+   "line": 15.5,
+   "pick": "Ryan Rollins Over 15.5 points",
+   "odds": -115,
+   "units": 0.5,
+   "confidence": 55,
+   "reason": "Jaquez, Kuzma, Dieng and Turner are out and Trent was released. Rollins has 16+ in all 8 games without Jaquez (21.6 avg). DK had him at 17.5 on Dec 23; the cut is for Herro coming back from back spasms, but in the 3 games with Herro and no Jaquez he still had 21, 24 and 16. Orlando is on a back-to-back. Risks: he is far quieter overall with Herro (4 of 24 over), and MIL is an 8.5-point underdog.",
+   "source": "DK via data.vsin.com prop page, ~4:20 PM ET; the page does not label the side, over assumed (Covers also shows 15.5)",
+   "price_check": "self-reported",
+   "locked_at": "2026-12-27T21:24:29Z",
    "result": null,
    "profit": null,
    "actual": null,
@@ -874,7 +930,7 @@
    "final": null
   }
  ],
- "updated": "2026-12-27T15:25:12Z",
+ "updated": "2026-12-27T21:24:29Z",
  "stats": {
   "all": {
    "n": 20,
@@ -888,8 +944,8 @@
    "clv_n": 16,
    "clv_avg": 0.0,
    "beat_close": 4,
-   "pending": 1,
-   "real_units": 0.15
+   "pending": 2,
+   "real_units": -0.45
   },
   "nba": {
    "n": 2,
@@ -903,7 +959,7 @@
    "clv_n": 1,
    "clv_avg": 1.0,
    "beat_close": 1,
-   "pending": 0,
+   "pending": 2,
    "real_units": 0.31
   },
   "nfl": {
@@ -918,8 +974,8 @@
    "clv_n": 1,
    "clv_avg": 0.0,
    "beat_close": 0,
-   "pending": 1,
-   "real_units": -0.17
+   "pending": 0,
+   "real_units": -0.77
   },
   "cfb": {
    "n": 3,
@@ -966,12 +1022,12 @@
    "pending": 0,
    "real_units": 0.27
   },
-  "bankroll": 100.15,
+  "bankroll": 99.55,
   "props": {
-   "n": 13,
+   "n": 14,
    "w": 8,
-   "l": 5,
-   "units": 0.86
+   "l": 6,
+   "units": 0.27
   },
   "others": {
    "n": 0,
