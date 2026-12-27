@@ -1,7 +1,7 @@
 // Keeps the app's own files on the phone so it opens instantly, even with bad signal.
 // Picks data is never stored here (the app saves the last copy itself).
 // Bump VERSION whenever the app's files change, so phones pick up the new version.
-const VERSION = "dev-20";
+const VERSION = "dev-21";
 const FILES = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -34,6 +34,6 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) if ("focus" in c) return c.focus();
-    return clients.openWindow(e.notification.data.url || "./");
+    return clients.openWindow(self.registration.scope);   // the copy that got the alert (main or dev)
   }));
 });
