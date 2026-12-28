@@ -18,7 +18,8 @@ const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "
 
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
-const DEV_SECTIONS = { NBA: ["Points"], NFL: ["Anytime TD"] };
+const DEV_SECTIONS = { NBA: ["Points", "Shadow"], NFL: ["Anytime TD"] };
+const EV_PILLS = ["All bets", "Player props", "College", "Game lines"];   // the +EV tab
 // The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
 const DEV = location.pathname.includes("/dev/");
 const NS = DEV ? "dev:" : "";
@@ -385,11 +386,141 @@ function pointsView(sport, b) {
   h += `<div class="tiles">` + tile("Lines graded", s.graded, `${s.games} games`) + tile("Went over", n ? pct0(s.overs / n) : "—", `DK said ${pct0(s.dk_over_pct)}`) +
        tile("Points vs line", sgn(s.avg_vs_line, 1), "average, + = scored more") + tile("Typical miss", s.avg_abs_miss.toFixed(1), "pts from the line") + `</div>`;
   h += note(`Overs ${s.overs}, unders ${s.unders}, pushes ${s.pushes}. Left out: ${s.voids} didn't play, ${s.no_match} name not matched.`);
-  h += `<h3 style="margin-top:14px">By line size</h3>` + table(pts.buckets.map((x) => ({ Line: x.bucket, Players: x.n, "Went over": pct0(x.over_rate),
-    "DK said": pct0(x.dk_over_pct), "Points vs line": sgn(x.avg_vs_line, 1) })));
-  h += note("If one group keeps going over (or under) more than DK says, over a few hundred players, that's where a points model could find something.");
+  const cal = pts.calibration || [], strat = pts.strategies || [];
+  h += `<h3 style="margin-top:14px">Does DK's % hold up?</h3>`;
+  h += cal.length ? table(cal.map((x) => ({ "DK's over %": x.group, Lines: x.n, "DK said": pct0(x.dk_said), "Went over": pct0(x.went_over) })))
+    : `<p class="muted small">Fills in at the next data update.</p>`;
+  h += note("Lines grouped by how likely DK says the over is. If one group keeps going over (or under) more than DK said, over a few hundred lines, DK is mispricing that kind of line.");
+  h += `<h3 style="margin-top:14px">Simple bets at DK's real prices</h3>`;
+  h += strat.length ? table(strat.map((x) => ({ Strategy: x.name, Record: `${x.wins}–${x.losses}`,
+      "$10 each": (x.profit10 >= 0 ? "+$" : "−$") + Math.abs(x.profit10).toFixed(0),
+      "Return": sgn(x.roi * 100, 1) + "%" + (x.roi_range != null ? ` ± ${(x.roi_range * 100).toFixed(0)}%` : "") })))
+    : `<p class="muted small">Fills in at the next data update.</p>`;
+  h += note("Paper only. The ± range is how much luck could explain. If the range still crosses 0% (for example −4% ± 9%), there's no proof of an edge yet. A real edge needs the whole range above 0%.");
   h += `<details><summary>Recent results (newest 80)</summary>` + table(pts.recent.map((r) => ({ Date: md(r.date), Player: r.player, Game: r.game,
     Line: r.line, Scored: r.points ?? "", Result: r.result === "over" ? "⬆️ Over" : r.result === "under" ? "⬇️ Under" : "➖ Push" }))) + `</details>`;
+  return h;
+}
+
+// ---------- Shadow model (paper only, dev only) ----------
+// A test version of the NBA model built from which players play and their minutes. It logs right after
+// every live log, on the same lines and injury news, so the two can be compared game by game.
+function shadowView(sport, b) {
+  const sh = b.shadow;
+  const by = (r, m) => (m == null || m === "" ? "" : m >= 0 ? `${r.home} by ${(+m).toFixed(1)}` : `${r.away} by ${(-m).toFixed(1)}`);
+  let h = `<div class="banner warn">🧪 <b>Shadow model, paper only.</b> A new version of the NBA model that rates teams by which players are playing and how many minutes they get. In past seasons it missed by less than the live model (and still a bit more than the books). It runs next to the live model on the same lines and injury news. The live picks don't change. Don't bet these.</div>`;
+  if (!sh) return h + `<p class="muted">Nothing logged yet. The shadow logs right after the live model's next log.</p>`;
+  h += `<h2>Tonight</h2>` + table(sh.tonight.map((r) => ({ Time: startText(r), Game: r.game, Book: by(r, r.line),
+    Shadow: by(r, r.shadow_margin), Live: by(r, r.live_margin), "Shadow pick": r.pick || "—",
+    Total: r.total_line ?? "", "Shadow tot": r.shadow_total != null ? (+r.shadow_total).toFixed(1) : "", "Live tot": r.live_total != null ? (+r.live_total).toFixed(1) : "",
+    "Total pick": r.total_pick || "—", [`Home win %`]: pct0(r.home_win_pct) })));
+  h += note("<b>Book</b> is the line when the shadow logged. A pick needs a 3+ point gap on spreads or 4.5+ on totals, same as the live model.");
+  h += `<h2>Shadow vs live vs book</h2>`;
+  const s = sh.score;
+  if (!s) return h + `<p class="muted small">No finished games yet. Results fill in after each game ends.</p>`;
+  const cmp = (m) => `<div class="tiles">` + tile("Shadow miss", m.shadow_miss.toFixed(2), "avg pts") + tile("Live miss", m.live_miss.toFixed(2), "avg pts") +
+    tile("Book miss", m.book_miss.toFixed(2), "avg pts") + tile("Shadow closer", `${m.shadow_closer} of ${m.n}`, "games vs live") + `</div>` +
+    note(`Shadow picks: ${m.wins}–${m.losses}${m.wins + m.losses ? ` (${(100 * m.wins / (m.wins + m.losses)).toFixed(1)}%)` : ""}. Break-even is 52.4%.`);
+  h += `<h3>Spreads (${s.spread.n} games)</h3>` + cmp(s.spread) + `<h3>Totals (${s.total.n} games)</h3>` + cmp(s.total);
+  h += note("Lower miss is better. The shadow earns a place only if it keeps missing by less than the live model over a few hundred games (the backtest said about 0.15 pts less on spreads), and gets close to the book.");
+  h += `<details><summary>Recent games (newest 60)</summary>` + table(sh.recent.map((r) => ({ Date: md(r.date), Game: r.game,
+    Final: `${r.away_pts}–${r.home_pts}`, Book: by(r, r.line), Shadow: by(r, r.shadow_margin), Live: by(r, r.live_margin),
+    "Shadow pick": r.pick || "—", Total: `${r.away_pts + r.home_pts} (line ${r.total_line ?? "?"})` }))) + `</details>`;
+  return h;
+}
+
+// ---------- +EV paper log: DraftKings' price vs Pinnacle's fair price ----------
+const evPrice = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
+const evPct = (v) => (v == null ? "—" : sgn(v * 100, 1) + "%");
+const dec = (a) => (a > 0 ? a / 100 : 100 / -a);   // what $1 wins at an American price
+const EV_NOTE = { bet: "Paper bet", "old price": "Skipped: old price", "too big": "Skipped: too good to be true" };
+function plusEvView(view) {
+  const props = DATA.sports.NBA.plus_ev_points, college = DATA.college, old = [["NBA", DATA.sports.NBA.plus_ev], ["NFL", DATA.sports.NFL.plus_ev]];
+  const h = `<div class="banner warn">🧪 <b>Paper only.</b> Bets where DraftKings (or FanDuel) pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. This is separate from the model's picks.</div>`;
+  if (view === "Player props") return h + evPropsView(props);
+  if (view === "College") return h + evGamesView("college basketball", college);
+  if (view === "Game lines") return h + `<p class="small">NBA and NFL moneylines, spreads and totals were checked December 24–27, then stopped. None of the prices reached the 1% needed for a paper bet, so those credits now go to player props and college games.</p>` +
+    old.map(([sport, e]) => (e ? `<h2>${sport} (${e.compared} prices, ${e.games} games)</h2>` + table(e.groups.map((g) => ({ "Compared with fair": g.group, Prices: g.n, Share: pct0(g.n / e.compared) }))) : "")).join("");
+  return h + evAllView(props, college, old);
+}
+// Every +EV paper bet in one place.
+function evAllView(props, college, old) {
+  const kinds = [];
+  const add = (name, e, x = e) => { if (e) kinds.push({ name, bets: x.bets, wins: x.wins, losses: x.losses, units: x.units }); };
+  for (const x of props?.by_stat || []) add(`NBA ${x.stat}`, x);
+  if (props && !props.by_stat) add("NBA points", props);
+  add("College basketball", college);
+  for (const [sport, e] of old) if (e?.bets) add(`${sport} game lines`, e);
+  // The same bet can be +EV at both books: show it once, on the DraftKings card.
+  const same = new Set([...(props?.list || []), ...(college?.list || [])].map((r) => r.tip + r.game + r.bet));
+  const fan = [["🏀 NBA", props], ["🎓 College", college]].flatMap(([sport, e]) => (e?.fanduel?.list || []).filter((r) => !same.has(r.tip + r.game + r.bet)).map((r) => ({ ...r, sport, book: "FanDuel" })));
+  const bets = [...fan, ...(props?.list || []).map((r) => ({ ...r, sport: "🏀 NBA" })), ...(college?.list || []).map((r) => ({ ...r, sport: "🎓 College" })),
+    ...old.flatMap(([sport, e]) => (e?.list || []).map((r) => ({ ...r, sport })))];
+  const isOpen = (r) => r.result === "upcoming" || r.result === "live";
+  const open = bets.filter(isOpen).sort((a, b) => (a.tip < b.tip ? -1 : 1)), done = bets.filter((r) => !isOpen(r)).sort((a, b) => (a.tip < b.tip ? 1 : -1)).slice(0, 80);
+  const sum = (k) => kinds.reduce((t, x) => t + x[k], 0), w = sum("wins"), l = sum("losses"), n = w + l;
+  const expected = [props, college, ...old.map((x) => x[1])].reduce((t, e) => t + (e?.expected_wins || 0), 0);
+  const fanKinds = [["FanDuel NBA props", props], ["FanDuel college", college]].filter((x) => x[1]?.fanduel?.bets).map(([name, e]) => ({ name, ...e.fanduel }));
+  let h = `<div class="tiles">` + tile("DraftKings record", n ? `${w}–${l}` : "—", n ? `fair prices expect ${expected.toFixed(1)} wins` : "no finished bets yet") +
+    tile("Units", n ? sgn(sum("units"), 1) : "—", "paper profit, 1 unit each") + `</div>`;
+  h += note(n < 300 ? `Too early to judge: ${n} finished bet${n === 1 ? "" : "s"}. A few hundred gives a first hint, and it takes thousands to be sure.` : "Compare the record with what fair prices expect. The gap is what matters.");
+  h += `<h2>Open bets (${open.length})</h2>` + (open.length ? `<div class="cards">` + open.map(evCard).join("") + `</div>` : `<p class="muted small">None right now. Player props are checked shortly before each game, and college games once a day.</p>`);
+  if (open.some((r) => r.fd != null)) h += note("<b>FanDuel agrees</b> means the DraftKings price also beats the fair price worked out from FanDuel's odds, not just Pinnacle's.");
+  h += `<h2>By type</h2>` + table([...kinds, ...fanKinds].map((x) => ({ Type: x.name, Bets: x.bets, Record: x.wins + x.losses ? `${x.wins}–${x.losses}` : "—", Units: x.wins + x.losses ? sgn(x.units, 1) : "—" })));
+  if (fanKinds.length) h += note("FanDuel's bets are counted on their own, so they don't change the DraftKings record above. A bet that's good at both books counts in both.");
+  if (done.length) h += `<h2>Finished bets</h2>` + table(done.map((r) => ({ Date: md(r.tip), Bet: r.bet, Result: RESULT[r.result] || "Void", Book: r.book || "DraftKings", Price: evPrice(r.dk), Edge: evPct(r.ev),
+    Units: r.units == null ? "" : sgn(r.units, 2), Game: r.game })));
+  return h;
+}
+function evCard(r) {
+  return `<div class="card"><div class="card-top"><span>${r.sport ? esc(r.sport) + " · " : ""}${esc(r.game)}</span><span>${r.result === "live" ? "Started" : esc(startText({ tip: r.tip, date: r.tip }))}</span></div>` +
+    `<div class="card-mid"><div><div class="card-pick" style="font-size:1.15rem">${esc(r.bet)}</div><div class="card-price">${r.book || "DraftKings"} ${evPrice(r.dk)} · fair price ${evPrice(r.fair)}</div></div>` +
+    `<div class="card-pct">${evPct(r.ev)}<span>edge when found</span></div></div>` +
+    `<div class="chips"><span class="chip">Pinnacle ${evPrice(r.pin)}</span>` +
+    (r.fd == null ? "" : `<span class="chip">FanDuel ${evPrice(r.fd)}${dec(r.fd) > dec(r.dk) ? ", pays more" : ""}</span><span class="chip">${r.fd_ev > 0 ? "✓ FanDuel agrees" : "FanDuel disagrees"}</span>`) +
+    `${r.close_ev == null ? "" : `<span class="chip">At the close: ${evPct(r.close_ev)}</span>`}</div></div>`;
+}
+// NBA player props: both books' lines are saved once, shortly before tip, so there's no separate closing check.
+function evPropsView(e) {
+  if (!e) return `<p class="muted small">No player props compared with Pinnacle yet. They're checked shortly before each game.</p>`;
+  const open = e.list.filter((r) => r.result === "upcoming" || r.result === "live"), done = e.list.filter((r) => !open.includes(r));
+  const n = e.wins + e.losses;
+  let h = `<h3>Open paper bets (${open.length})</h3>`;
+  h += open.length ? table(open.map((r) => ({ Bet: r.bet, Edge: evPct(r.ev), DK: evPrice(r.dk), Fair: evPrice(r.fair), Game: r.game, When: r.result === "live" ? "Started" : startText({ tip: r.tip, date: r.tip }) })))
+    : `<p class="muted small">None right now.</p>`;
+  h += `<div class="tiles" style="margin-top:10px">` + tile("Record", n ? `${e.wins}–${e.losses}${e.pushes ? `–${e.pushes}` : ""}` : "—", n ? `fair price expects ${e.expected_wins.toFixed(1)} wins` : "no finished bets yet") +
+    tile("Units", n ? sgn(e.units, 1) : "—", "paper profit, 1 unit each") + tile("Paper bets", e.bets, `from ${e.same_number} lines`) +
+    tile("Average edge", evPct(e.avg_ev), "when found") + `</div>`;
+  h += note(`Pinnacle had ${e.players} of these lines so far, ${e.same_number} at the same number as DraftKings. Only those can be compared.${e.set_aside ? ` ${e.set_aside} set aside as old or too good to be true.` : ""}`);
+  h += note("The record is mostly luck until there are thousands of bets.");
+  if (e.by_stat) h += `<h3 style="margin-top:14px">By stat</h3>` + table(e.by_stat.map((x) => ({ Stat: x.stat[0].toUpperCase() + x.stat.slice(1), "Lines compared": x.same_number, Bets: x.bets,
+    Record: x.wins + x.losses ? `${x.wins}–${x.losses}` : "—", Units: x.wins + x.losses ? sgn(x.units, 1) : "—" }))) + note("Points are checked for every game. Rebounds and assists are checked when there are spare odds credits.");
+  h += `<details><summary>Best prices, ${esc(md(e.day))}</summary>` + table(e.best.map((r) => ({ Bet: r.bet, Edge: evPct(r.ev), DK: evPrice(r.dk), Fair: evPrice(r.fair), Game: r.game, Note: EV_NOTE[r.status] || "" }))) + `</details>`;
+  if (done.length) h += `<details><summary>Finished paper bets (newest ${done.length})</summary>` + table(done.map((r) => ({ Date: md(r.tip), Bet: r.bet, Scored: r.points,
+    Result: RESULT[r.result] || "Void", DK: evPrice(r.dk), Edge: evPct(r.ev), Units: r.units == null ? "" : sgn(r.units, 2), Game: r.game }))) + `</details>`;
+  return h;
+}
+function evGamesView(sport, e) {
+  const price = evPrice, ev = evPct;
+  let h = "";
+  if (!e) return h + `<p class="muted">No ${sport} prices checked yet. It checks once a day: at 5 PM Eastern, or noon on weekends.</p>`;
+  const open = e.list.filter((r) => r.result === "upcoming" || r.result === "live"), done = e.list.filter((r) => GRADED.has(r.result));
+  h += `<h2>Open paper bets (${open.length})</h2>`;
+  h += open.length ? `<div class="cards">` + open.map(evCard).join("") + `</div>`
+    : `<p class="muted small">None right now.</p>`;
+  h += `<h2>Last check</h2>` + note(`${esc(startText({ tip: e.last_scan, date: e.last_scan }))}. The best DraftKings prices it found, best first.`);
+  h += table(e.best.map((r) => ({ Bet: r.bet, Edge: ev(r.ev), DK: price(r.dk), Fair: price(r.fair), Game: r.game,
+    Note: EV_NOTE[r.status] || "" })));
+  h += note(`<b>Edge</b> is what you'd make or lose per $100 bet if Pinnacle's fair price is right. −4% means losing about $4. It logs a paper bet at +${(e.min_ev * 100).toFixed(0)}% or better.`);
+  h += `<h2>Is it working?</h2><div class="tiles">` + tile("Edge at the close", ev(e.close_avg), e.closed ? `${e.close_good} of ${e.closed} still good` : "no closing checks yet") +
+    tile("Paper bets", e.bets, `from ${e.compared} prices, ${e.games} game${e.games === 1 ? "" : "s"}`) +
+    tile("Record", e.wins + e.losses + e.pushes ? `${e.wins}–${e.losses}${e.pushes ? `–${e.pushes}` : ""}` : "—", "1 unit each") +
+    tile("Units", e.wins + e.losses + e.pushes ? sgn(e.units, 1) : "—", "paper profit") + `</div>`;
+  h += note(`<b>Edge at the close</b> is the number to watch. It asks whether the bets still looked good at Pinnacle's last price before the game. The record is mostly luck until there are thousands of bets.${e.set_aside ? ` ${e.set_aside} price${e.set_aside === 1 ? " was" : "s were"} set aside as old or too good to be true.` : ""}`);
+  h += `<h3 style="margin-top:14px">How good are DraftKings' prices?</h3>` + table(e.groups.map((g) => ({ "Compared with fair": g.group, Prices: g.n, Share: pct0(g.n / e.compared) })));
+  if (done.length) h += `<details><summary>Finished paper bets (newest ${done.length})</summary>` + table(done.map((r) => ({ Date: md(r.tip.slice(0, 10)), Bet: r.bet, Result: RESULT[r.result],
+    DK: price(r.dk), Edge: ev(r.ev), "At close": ev(r.close_ev) + (r.moved ? "*" : ""), Units: sgn(r.units, 2), Game: r.game }))) +
+    note("* Pinnacle's number had moved by the close, so this edge is estimated.") + `</details>`;
   return h;
 }
 
@@ -413,11 +544,80 @@ function statsView() {
   return h;
 }
 
+// ---------- Alert choices: which kinds of alert this phone wants ----------
+// Each kind has a two-letter code. nfl/alerts.py in sports-models uses the same codes when it sends.
+// Mark a choice (or a whole sport) dev: true if the page it's about only exists in the test copy.
+const ALERT_KINDS = [
+  { id: "NBA", name: "🏀 NBA", kinds: [
+    { code: "np", name: "Standard picks", about: "The model adds a new pick" },
+    { code: "nc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" },
+    { code: "nx", name: "+EV player props", about: "A sportsbook pays more than the fair price (paper only)" }] },
+  { id: "NFL", name: "🏈 NFL", kinds: [
+    { code: "fp", name: "Standard picks", about: "The model adds a new pick" },
+    { code: "fc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" }] },
+  { id: "College", name: "🎓 College basketball", kinds: [
+    { code: "ce", name: "+EV game lines", about: "A sportsbook pays more than the fair price (paper only)" }] },
+  { id: "MLB", name: "⚾ MLB", soon: true, kinds: [] },
+].filter((g) => DEV || !g.dev).map((g) => ({ ...g, kinds: g.kinds.filter((k) => DEV || !k.dev) }));
+const ALERT_CODES = ALERT_KINDS.flatMap((g) => g.kinds.map((k) => k.code));
+const ALERT_DEFAULT = "npncfpfc";   // what every phone got before there were choices
+let alertNote = "", alertTimer = null;
+
+const alertsAreOn = () => localStorage.getItem(NS + "alerts") === "on";
+const alertCodes = (key) => new Set((localStorage.getItem(NS + key) ?? ALERT_DEFAULT).match(/../g) || []);
+const alertText = (set) => ALERT_CODES.filter((c) => set.has(c)).join("");
+const wantedAlerts = () => alertText(alertCodes("alert-kinds"));
+const savedAlerts = () => alertText(alertCodes("alert-kinds-saved"));   // what the helper was last told
+
+function alertChoices() {
+  const on = alertCodes("alert-kinds");
+  const box = (attrs, ticked) => `<input type="checkbox" ${attrs} ${ticked ? "checked" : ""}>`;
+  let h = `<div class="panel"><h3>What to alert me about</h3><p class="small muted">Tick what you want on this phone. Tapping a sport's name turns everything under it on or off.</p>`;
+  for (const g of ALERT_KINDS) {
+    if (g.soon) { h += `<div class="agroup"><label class="arow ahead off">${box("disabled", false)}<span><b>${g.name}</b><i>Coming soon</i></span></label></div>`; continue; }
+    h += `<div class="agroup"><label class="arow ahead">${box(`data-group="${g.id}"`, g.kinds.every((k) => on.has(k.code)))}<span><b>${g.name}</b></span></label>` +
+      g.kinds.map((k) => `<label class="arow">${box(`data-code="${k.code}"`, on.has(k.code))}<span>${esc(k.name)}<i>${esc(k.about)}</i></span></label>`).join("") + `</div>`;
+  }
+  if (!alertsAreOn()) h += note("These start working once you enable alerts above.");
+  else if (DATA && !DATA.alert_choices) h += note("⏳ Your choices are saved, but the alert sender hasn't been updated to use them yet. Until it is, you'll get all the standard picks and nothing else.");
+  return h + `<p class="small" id="alert-choice-msg" role="status">${esc(alertNote)}</p></div>`;
+}
+function wireAlertChoices() {
+  const boxes = [...document.querySelectorAll("input[data-code]")];
+  // A sport with only some of its choices ticked shows a dash instead of a tick.
+  const heads = () => document.querySelectorAll("input[data-group]").forEach((h) => {
+    const mine = ALERT_KINDS.find((g) => g.id === h.dataset.group).kinds.map((k) => boxes.find((b) => b.dataset.code === k.code).checked);
+    h.checked = mine.every(Boolean); h.indeterminate = !h.checked && mine.some(Boolean);
+  });
+  const changed = () => {
+    heads();
+    localStorage.setItem(NS + "alert-kinds", alertText(new Set(boxes.filter((b) => b.checked).map((b) => b.dataset.code))));
+    if (!alertsAreOn()) return;
+    alertSay("Saving…"); clearTimeout(alertTimer); alertTimer = setTimeout(saveAlertChoices, 700);
+  };
+  boxes.forEach((b) => { b.onchange = changed; });
+  document.querySelectorAll("input[data-group]").forEach((h) => { h.onchange = () => {
+    for (const k of ALERT_KINDS.find((g) => g.id === h.dataset.group).kinds) boxes.find((b) => b.dataset.code === k.code).checked = h.checked;
+    changed();
+  }; });
+  heads();
+}
+function alertSay(text) { alertNote = text; const el = $("#alert-choice-msg"); if (el) el.textContent = text; }
+async function saveAlertChoices() {
+  const want = wantedAlerts();
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) throw new Error("This phone isn't connected any more. Tap Re-connect alerts above.");
+    await tellHelper(sub);
+    alertSay(want ? "✅ Saved." : "✅ Saved. Nothing is ticked, so you won't get any alerts.");
+  } catch (e) { alertSay("❌ Not saved yet: " + e.message + " It tries again the next time the app opens."); }
+}
+
 // ---------- Settings (only shown on phones with your key, or when the address ends in #admin) ----------
 function settingsView(msg = "") {
   const repo = localStorage.getItem(NS + "repo") || DEFAULT_REPO;
   const has = isAdmin();
-  const subbed = localStorage.getItem(NS + "alerts") === "on";
+  const subbed = alertsAreOn();
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const steps = `<div class="panel"><h3> iPhone &amp; iPad</h3><p class="small muted">Apple doesn't show an install prompt, so add the app to your Home Screen by hand:</p>
     <div class="step"><b>1</b><span>Open this page in <b>Safari</b>.</span></div>
@@ -425,9 +625,10 @@ function settingsView(msg = "") {
     <div class="step"><b>3</b><span>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</span></div>
     <div class="step"><b>4</b><span>Open <b>Ski Mi Picks</b> from your Home Screen and come back here to turn on alerts.</span></div></div>`;
   const alerts = ALERTS_URL ? `<div class="panel hl"><h3>🔔 Pick alerts ${subbed ? "· on for this phone" : ""}</h3>
-    <p class="small muted">Get a notification when a log adds a new pick, flips or moves one, or drops one. Price-only changes don't alert. Works in the installed app.</p>
+    <p class="small muted">Get a notification on this phone. Choose which kinds below. A change in price alone never alerts. Works in the installed app.</p>
     <button class="btn wide" id="alerts-on">${subbed ? "Re-connect alerts" : "Enable pick alerts"}</button>${subbed ? `<button class="btn alt wide" id="alerts-off">Turn off alerts</button>` : ""}
     <p class="small" id="alert-msg"></p></div>
+    ${alertChoices()}
     ${installed ? `<div class="banner ok">✓ You're using the installed app from your Home Screen.</div>` : steps}` : (installed ? "" : steps);
   const admin = showSettings();
   return `${msg ? `<div class="banner warn">${esc(msg)}</div>` : ""}${alerts}
@@ -449,6 +650,14 @@ async function helper(path, body) {
   if (!r.ok) throw new Error(`The alerts helper answered ${r.status}. Try again in a minute.`);
 }
 function b64key(s) { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); }
+// The helper keeps one short name per phone. The choices ride along in it ("iPhone|npncfe"),
+// so the helper itself doesn't need to know about them. No "|" = a phone from before there were choices.
+async function tellHelper(sub) {
+  const j = sub.toJSON(), kinds = wantedAlerts();
+  const device = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : "computer";
+  await helper("/subscribe", { endpoint: j.endpoint, keys: j.keys, name: `${device}|${kinds}` });
+  localStorage.setItem(NS + "alert-kinds-saved", kinds);
+}
 async function alertsOn() {
   const out = $("#alert-msg"); out.textContent = "Setting up…";
   try {
@@ -456,9 +665,8 @@ async function alertsOn() {
     if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are blocked. Turn them on in iPhone Settings > Notifications > Picks, then try again.");
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(VAPID_PUBLIC) });
-    const j = sub.toJSON(); const name = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : "computer";
-    await helper("/subscribe", { endpoint: j.endpoint, keys: j.keys, name });
-    localStorage.setItem(NS + "alerts", "on"); render(); $("#alert-msg").textContent = "✅ Alerts are on. You'll get one the next time a pick changes.";
+    await tellHelper(sub); alertNote = "";
+    localStorage.setItem(NS + "alerts", "on"); render(); $("#alert-msg").textContent = "✅ Alerts are on. You'll get one the next time something you ticked happens.";
   } catch (e) { out.textContent = "❌ " + e.message; }
 }
 async function alertsOff() {
@@ -466,7 +674,7 @@ async function alertsOff() {
   try {
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
     if (sub) { await helper("/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
-    localStorage.removeItem(NS + "alerts"); render();
+    localStorage.removeItem(NS + "alerts"); alertNote = ""; render();
   } catch (e) { out.textContent = "❌ " + e.message; }
 }
 
@@ -491,6 +699,7 @@ async function fetchData() {
 
 async function refresh() {
   lastRefresh = Date.now();
+  if (alertsAreOn() && wantedAlerts() !== savedAlerts()) saveAlertChoices();   // a save that failed earlier (no signal)
   const btn = $("#refresh"); btn.classList.add("spin");
   try {
     if (location.search.includes("demo")) DATA = await (await fetch("demo.json", { cache: "no-store" })).json();
@@ -510,13 +719,16 @@ function render(msg = "") {
   const tab = state.tab;
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   $("#title").classList.toggle("dev", DEV);
-  $("#title").textContent = tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : tab === "MLB" ? "⚾ MLB" : "🏈 NFL";
+  $("#title").textContent = tab === "EV" ? "💰 +EV bets" : tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : tab === "MLB" ? "⚾ MLB" : "🏈 NFL";
   $("#updated").textContent = DATA ? `Picks as of ${fmtBuilt(DATA.built)}` + (lastChecked ? ` · checked ${new Date(lastChecked).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "") : "";
   const pills = $("#pills");
   if (SECTIONS[tab]) {
     const list = [...SECTIONS[tab], ...(DEV ? DEV_SECTIONS[tab] || [] : [])];
     if (!list.includes(state.view[tab])) state.view[tab] = "Picks";
     pills.innerHTML = list.map((s) => `<button class="pill ${state.view[tab] === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
+  } else if (tab === "EV") {
+    if (!EV_PILLS.includes(state.view.EV)) state.view.EV = EV_PILLS[0];
+    pills.innerHTML = EV_PILLS.map((s) => `<button class="pill ${state.view.EV === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
   } else pills.innerHTML = "";
   let h = "";
   if (tab === "Settings" || (!DATA && showSettings())) h = settingsView(tab === "Settings" ? msg : msg);
@@ -525,10 +737,11 @@ function render(msg = "") {
     if (msg) h += `<div class="banner warn">${esc(msg)}</div>`;
     if (tab === "Stats") h += statsView();
     else if (tab === "MLB") h += mlbView();
+    else if (tab === "EV") h += plusEvView(state.view.EV);
     else {
       const b = DATA.sports[tab]; const v = state.view[tab];
       if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
-      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView }[v](tab, b);
+      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView, Shadow: shadowView }[v](tab, b);
     }
   }
   $("#main").innerHTML = h;
@@ -548,6 +761,7 @@ function showSettings() { return isAdmin() || location.hash === "#admin"; }
 function wireSettings() {
   const on = $("#alerts-on"); if (on) on.onclick = alertsOn;
   const off = $("#alerts-off"); if (off) off.onclick = alertsOff;
+  wireAlertChoices();
   const sh = $("#share"); if (sh) sh.onclick = () => {
     const url = location.origin + location.pathname;
     if (navigator.share) navigator.share({ title: "Ski Mi Picks", url }).catch(() => {});
@@ -590,7 +804,7 @@ window.addEventListener("focus", freshen);
 
 // Start instantly from the last saved copy, then refresh in the background.
 try { Object.assign(state, JSON.parse(localStorage.getItem(NS + "ui") || "{}")); } catch (e) { /* ignore */ }
-if (!["NBA", "NFL", "MLB", "Stats", "Settings"].includes(state.tab)) state.tab = "NBA";
+if (!["NBA", "NFL", "MLB", "Stats", "Settings", "EV"].includes(state.tab)) state.tab = "NBA";
 try { DATA = JSON.parse(localStorage.getItem(NS + "cache") || "null"); } catch (e) { DATA = null; }
 if (DATA && state.tab === "Settings") state.tab = "NBA";
 if (location.hash === "#admin" && !isAdmin()) state.tab = "Settings";
