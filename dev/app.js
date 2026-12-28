@@ -627,11 +627,84 @@ function statsView() {
   return h;
 }
 
+// ---------- Alert choices: which kinds of alert this phone wants ----------
+// Each kind has a two-letter code. nfl/alerts.py in sports-models uses the same codes when it sends.
+// dev: true = the page it's about only exists in the test copy, so the choice does too.
+const ALERT_KINDS = [
+  { id: "NBA", name: "🏀 NBA", kinds: [
+    { code: "np", name: "Standard picks", about: "The model adds a new pick" },
+    { code: "nc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" },
+    { code: "ne", name: "+EV game lines", about: "DraftKings pays more than the fair price", dev: true },
+    { code: "nx", name: "+EV player points", about: "The same check on player points", dev: true }] },
+  { id: "NFL", name: "🏈 NFL", kinds: [
+    { code: "fp", name: "Standard picks", about: "The model adds a new pick" },
+    { code: "fc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" },
+    { code: "fe", name: "+EV game lines", about: "DraftKings pays more than the fair price", dev: true }] },
+  { id: "Claude", name: "🤖 Claude's bets", dev: true, kinds: [
+    { code: "cs", name: "Single game bets", about: "Spreads, totals and moneylines, every sport" },
+    { code: "cp", name: "Props and other bets", about: "Player props, team totals and so on" },
+    { code: "cl", name: "Parlays", about: "Two or more games in one bet" }] },
+  { id: "MLB", name: "⚾ MLB", soon: true, kinds: [] },
+].filter((g) => DEV || !g.dev).map((g) => ({ ...g, kinds: g.kinds.filter((k) => DEV || !k.dev) }));
+const ALERT_CODES = ALERT_KINDS.flatMap((g) => g.kinds.map((k) => k.code));
+const ALERT_DEFAULT = "npncfpfc";   // what every phone got before there were choices
+let alertNote = "", alertTimer = null;
+
+const alertsAreOn = () => localStorage.getItem(NS + "alerts") === "on";
+const alertCodes = (key) => new Set((localStorage.getItem(NS + key) ?? ALERT_DEFAULT).match(/../g) || []);
+const alertText = (set) => ALERT_CODES.filter((c) => set.has(c)).join("");
+const wantedAlerts = () => alertText(alertCodes("alert-kinds"));
+const savedAlerts = () => alertText(alertCodes("alert-kinds-saved"));   // what the helper was last told
+
+function alertChoices() {
+  const on = alertCodes("alert-kinds");
+  const box = (attrs, ticked) => `<input type="checkbox" ${attrs} ${ticked ? "checked" : ""}>`;
+  let h = `<div class="panel"><h3>What to alert me about</h3><p class="small muted">Tick what you want on this phone. Tapping a sport's name turns everything under it on or off.</p>`;
+  for (const g of ALERT_KINDS) {
+    if (g.soon) { h += `<div class="agroup"><label class="arow ahead off">${box("disabled", false)}<span><b>${g.name}</b><i>Coming soon</i></span></label></div>`; continue; }
+    h += `<div class="agroup"><label class="arow ahead">${box(`data-group="${g.id}"`, g.kinds.every((k) => on.has(k.code)))}<span><b>${g.name}</b></span></label>` +
+      g.kinds.map((k) => `<label class="arow">${box(`data-code="${k.code}"`, on.has(k.code))}<span>${esc(k.name)}<i>${esc(k.about)}</i></span></label>`).join("") + `</div>`;
+  }
+  if (!alertsAreOn()) h += note("These start working once you enable alerts above.");
+  else if (DATA && !DATA.alert_choices) h += note("⏳ Your choices are saved, but the alert sender hasn't been updated to use them yet. Until it is, you'll get all the standard picks and nothing else.");
+  return h + `<p class="small" id="alert-choice-msg" role="status">${esc(alertNote)}</p></div>`;
+}
+function wireAlertChoices() {
+  const boxes = [...document.querySelectorAll("input[data-code]")];
+  // A sport with only some of its choices ticked shows a dash instead of a tick.
+  const heads = () => document.querySelectorAll("input[data-group]").forEach((h) => {
+    const mine = ALERT_KINDS.find((g) => g.id === h.dataset.group).kinds.map((k) => boxes.find((b) => b.dataset.code === k.code).checked);
+    h.checked = mine.every(Boolean); h.indeterminate = !h.checked && mine.some(Boolean);
+  });
+  const changed = () => {
+    heads();
+    localStorage.setItem(NS + "alert-kinds", alertText(new Set(boxes.filter((b) => b.checked).map((b) => b.dataset.code))));
+    if (!alertsAreOn()) return;
+    alertSay("Saving…"); clearTimeout(alertTimer); alertTimer = setTimeout(saveAlertChoices, 700);
+  };
+  boxes.forEach((b) => { b.onchange = changed; });
+  document.querySelectorAll("input[data-group]").forEach((h) => { h.onchange = () => {
+    for (const k of ALERT_KINDS.find((g) => g.id === h.dataset.group).kinds) boxes.find((b) => b.dataset.code === k.code).checked = h.checked;
+    changed();
+  }; });
+  heads();
+}
+function alertSay(text) { alertNote = text; const el = $("#alert-choice-msg"); if (el) el.textContent = text; }
+async function saveAlertChoices() {
+  const want = wantedAlerts();
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) throw new Error("This phone isn't connected any more. Tap Re-connect alerts above.");
+    await tellHelper(sub);
+    alertSay(want ? "✅ Saved." : "✅ Saved. Nothing is ticked, so you won't get any alerts.");
+  } catch (e) { alertSay("❌ Not saved yet: " + e.message + " It tries again the next time the app opens."); }
+}
+
 // ---------- Settings (only shown on phones with your key, or when the address ends in #admin) ----------
 function settingsView(msg = "") {
   const repo = localStorage.getItem(NS + "repo") || DEFAULT_REPO;
   const has = isAdmin();
-  const subbed = localStorage.getItem(NS + "alerts") === "on";
+  const subbed = alertsAreOn();
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const steps = `<div class="panel"><h3> iPhone &amp; iPad</h3><p class="small muted">Apple doesn't show an install prompt, so add the app to your Home Screen by hand:</p>
     <div class="step"><b>1</b><span>Open this page in <b>Safari</b>.</span></div>
@@ -639,9 +712,10 @@ function settingsView(msg = "") {
     <div class="step"><b>3</b><span>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</span></div>
     <div class="step"><b>4</b><span>Open <b>Ski Mi Picks</b> from your Home Screen and come back here to turn on alerts.</span></div></div>`;
   const alerts = ALERTS_URL ? `<div class="panel hl"><h3>🔔 Pick alerts ${subbed ? "· on for this phone" : ""}</h3>
-    <p class="small muted">Get a notification when a log adds a new pick, flips or moves one, or drops one. Price-only changes don't alert. Works in the installed app.</p>
+    <p class="small muted">Get a notification on this phone. Choose which kinds below. A change in price alone never alerts. Works in the installed app.</p>
     <button class="btn wide" id="alerts-on">${subbed ? "Re-connect alerts" : "Enable pick alerts"}</button>${subbed ? `<button class="btn alt wide" id="alerts-off">Turn off alerts</button>` : ""}
     <p class="small" id="alert-msg"></p></div>
+    ${alertChoices()}
     ${installed ? `<div class="banner ok">✓ You're using the installed app from your Home Screen.</div>` : steps}` : (installed ? "" : steps);
   const admin = showSettings();
   return `${msg ? `<div class="banner warn">${esc(msg)}</div>` : ""}${alerts}
@@ -663,6 +737,14 @@ async function helper(path, body) {
   if (!r.ok) throw new Error(`The alerts helper answered ${r.status}. Try again in a minute.`);
 }
 function b64key(s) { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); }
+// The helper keeps one short name per phone. The choices ride along in it ("iPhone|npncfe"),
+// so the helper itself doesn't need to know about them. No "|" = a phone from before there were choices.
+async function tellHelper(sub) {
+  const j = sub.toJSON(), kinds = wantedAlerts();
+  const device = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : "computer";
+  await helper("/subscribe", { endpoint: j.endpoint, keys: j.keys, name: `${device}|${kinds}` });
+  localStorage.setItem(NS + "alert-kinds-saved", kinds);
+}
 async function alertsOn() {
   const out = $("#alert-msg"); out.textContent = "Setting up…";
   try {
@@ -670,9 +752,8 @@ async function alertsOn() {
     if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are blocked. Turn them on in iPhone Settings > Notifications > Picks, then try again.");
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(VAPID_PUBLIC) });
-    const j = sub.toJSON(); const name = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : "computer";
-    await helper("/subscribe", { endpoint: j.endpoint, keys: j.keys, name });
-    localStorage.setItem(NS + "alerts", "on"); render(); $("#alert-msg").textContent = "✅ Alerts are on. You'll get one the next time a pick changes.";
+    await tellHelper(sub); alertNote = "";
+    localStorage.setItem(NS + "alerts", "on"); render(); $("#alert-msg").textContent = "✅ Alerts are on. You'll get one the next time something you ticked happens.";
   } catch (e) { out.textContent = "❌ " + e.message; }
 }
 async function alertsOff() {
@@ -680,7 +761,7 @@ async function alertsOff() {
   try {
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
     if (sub) { await helper("/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
-    localStorage.removeItem(NS + "alerts"); render();
+    localStorage.removeItem(NS + "alerts"); alertNote = ""; render();
   } catch (e) { out.textContent = "❌ " + e.message; }
 }
 
@@ -705,6 +786,7 @@ async function fetchData() {
 
 async function refresh() {
   lastRefresh = Date.now();
+  if (alertsAreOn() && wantedAlerts() !== savedAlerts()) saveAlertChoices();   // a save that failed earlier (no signal)
   const btn = $("#refresh"); btn.classList.add("spin");
   try {
     if (location.search.includes("demo")) DATA = await (await fetch("demo.json", { cache: "no-store" })).json();
@@ -768,6 +850,7 @@ function showSettings() { return isAdmin() || location.hash === "#admin"; }
 function wireSettings() {
   const on = $("#alerts-on"); if (on) on.onclick = alertsOn;
   const off = $("#alerts-off"); if (off) off.onclick = alertsOff;
+  wireAlertChoices();
   const sh = $("#share"); if (sh) sh.onclick = () => {
     const url = location.origin + location.pathname;
     if (navigator.share) navigator.share({ title: "Ski Mi Picks", url }).catch(() => {});
