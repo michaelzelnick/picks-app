@@ -432,10 +432,11 @@ function shadowView(sport, b) {
 // ---------- +EV paper log (dev only): DraftKings' price vs Pinnacle's fair price ----------
 const evPrice = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
 const evPct = (v) => (v == null ? "—" : sgn(v * 100, 1) + "%");
+const dec = (a) => (a > 0 ? a / 100 : 100 / -a);   // what $1 wins at an American price
 const EV_NOTE = { bet: "Paper bet", "old price": "Skipped: old price", "too big": "Skipped: too good to be true" };
 function plusEvView(view) {
   const props = DATA.sports.NBA.plus_ev_points, college = DATA.college, old = [["NBA", DATA.sports.NBA.plus_ev], ["NFL", DATA.sports.NFL.plus_ev]];
-  const h = `<div class="banner warn">🧪 <b>Paper only.</b> Bets where DraftKings pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. This is separate from the model's picks.</div>`;
+  const h = `<div class="banner warn">🧪 <b>Paper only.</b> Bets where DraftKings (or FanDuel) pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. This is separate from the model's picks.</div>`;
   if (view === "Player props") return h + evPropsView(props);
   if (view === "College") return h + evGamesView("college basketball", college);
   if (view === "Game lines") return h + `<p class="small">NBA and NFL moneylines, spreads and totals were checked December 24–27, then stopped. None of the prices reached the 1% needed for a paper bet, so those credits now go to player props and college games.</p>` +
@@ -450,26 +451,34 @@ function evAllView(props, college, old) {
   if (props && !props.by_stat) add("NBA points", props);
   add("College basketball", college);
   for (const [sport, e] of old) if (e?.bets) add(`${sport} game lines`, e);
-  const bets = [...(props?.list || []).map((r) => ({ ...r, sport: "🏀 NBA" })), ...(college?.list || []).map((r) => ({ ...r, sport: "🎓 College" })),
+  // The same bet can be +EV at both books: show it once, on the DraftKings card.
+  const same = new Set([...(props?.list || []), ...(college?.list || [])].map((r) => r.tip + r.game + r.bet));
+  const fan = [["🏀 NBA", props], ["🎓 College", college]].flatMap(([sport, e]) => (e?.fanduel?.list || []).filter((r) => !same.has(r.tip + r.game + r.bet)).map((r) => ({ ...r, sport, book: "FanDuel" })));
+  const bets = [...fan, ...(props?.list || []).map((r) => ({ ...r, sport: "🏀 NBA" })), ...(college?.list || []).map((r) => ({ ...r, sport: "🎓 College" })),
     ...old.flatMap(([sport, e]) => (e?.list || []).map((r) => ({ ...r, sport })))];
   const isOpen = (r) => r.result === "upcoming" || r.result === "live";
   const open = bets.filter(isOpen).sort((a, b) => (a.tip < b.tip ? -1 : 1)), done = bets.filter((r) => !isOpen(r)).sort((a, b) => (a.tip < b.tip ? 1 : -1)).slice(0, 80);
   const sum = (k) => kinds.reduce((t, x) => t + x[k], 0), w = sum("wins"), l = sum("losses"), n = w + l;
   const expected = [props, college, ...old.map((x) => x[1])].reduce((t, e) => t + (e?.expected_wins || 0), 0);
-  let h = `<div class="tiles">` + tile("Record", n ? `${w}–${l}` : "—", n ? `fair prices expect ${expected.toFixed(1)} wins` : "no finished bets yet") +
+  const fanKinds = [["FanDuel NBA props", props], ["FanDuel college", college]].filter((x) => x[1]?.fanduel?.bets).map(([name, e]) => ({ name, ...e.fanduel }));
+  let h = `<div class="tiles">` + tile("DraftKings record", n ? `${w}–${l}` : "—", n ? `fair prices expect ${expected.toFixed(1)} wins` : "no finished bets yet") +
     tile("Units", n ? sgn(sum("units"), 1) : "—", "paper profit, 1 unit each") + `</div>`;
   h += note(n < 300 ? `Too early to judge: ${n} finished bet${n === 1 ? "" : "s"}. A few hundred gives a first hint, and it takes thousands to be sure.` : "Compare the record with what fair prices expect. The gap is what matters.");
   h += `<h2>Open bets (${open.length})</h2>` + (open.length ? `<div class="cards">` + open.map(evCard).join("") + `</div>` : `<p class="muted small">None right now. Player props are checked shortly before each game, and college games once a day.</p>`);
-  h += `<h2>By type</h2>` + table(kinds.map((x) => ({ Type: x.name, Bets: x.bets, Record: x.wins + x.losses ? `${x.wins}–${x.losses}` : "—", Units: x.wins + x.losses ? sgn(x.units, 1) : "—" })));
-  if (done.length) h += `<h2>Finished bets</h2>` + table(done.map((r) => ({ Date: md(r.tip), Bet: r.bet, Result: RESULT[r.result] || "Void", DK: evPrice(r.dk), Edge: evPct(r.ev),
+  if (open.some((r) => r.fd != null)) h += note("<b>FanDuel agrees</b> means the DraftKings price also beats the fair price worked out from FanDuel's odds, not just Pinnacle's.");
+  h += `<h2>By type</h2>` + table([...kinds, ...fanKinds].map((x) => ({ Type: x.name, Bets: x.bets, Record: x.wins + x.losses ? `${x.wins}–${x.losses}` : "—", Units: x.wins + x.losses ? sgn(x.units, 1) : "—" })));
+  if (fanKinds.length) h += note("FanDuel's bets are counted on their own, so they don't change the DraftKings record above. A bet that's good at both books counts in both.");
+  if (done.length) h += `<h2>Finished bets</h2>` + table(done.map((r) => ({ Date: md(r.tip), Bet: r.bet, Result: RESULT[r.result] || "Void", Book: r.book || "DraftKings", Price: evPrice(r.dk), Edge: evPct(r.ev),
     Units: r.units == null ? "" : sgn(r.units, 2), Game: r.game })));
   return h;
 }
 function evCard(r) {
   return `<div class="card"><div class="card-top"><span>${r.sport ? esc(r.sport) + " · " : ""}${esc(r.game)}</span><span>${r.result === "live" ? "Started" : esc(startText({ tip: r.tip, date: r.tip }))}</span></div>` +
-    `<div class="card-mid"><div><div class="card-pick" style="font-size:1.15rem">${esc(r.bet)}</div><div class="card-price">DraftKings ${evPrice(r.dk)} · fair price ${evPrice(r.fair)}</div></div>` +
+    `<div class="card-mid"><div><div class="card-pick" style="font-size:1.15rem">${esc(r.bet)}</div><div class="card-price">${r.book || "DraftKings"} ${evPrice(r.dk)} · fair price ${evPrice(r.fair)}</div></div>` +
     `<div class="card-pct">${evPct(r.ev)}<span>edge when found</span></div></div>` +
-    `<div class="chips"><span class="chip">Pinnacle ${evPrice(r.pin)}</span>${r.close_ev == null ? "" : `<span class="chip">At the close: ${evPct(r.close_ev)}</span>`}</div></div>`;
+    `<div class="chips"><span class="chip">Pinnacle ${evPrice(r.pin)}</span>` +
+    (r.fd == null ? "" : `<span class="chip">FanDuel ${evPrice(r.fd)}${dec(r.fd) > dec(r.dk) ? ", pays more" : ""}</span><span class="chip">${r.fd_ev > 0 ? "✓ FanDuel agrees" : "FanDuel disagrees"}</span>`) +
+    `${r.close_ev == null ? "" : `<span class="chip">At the close: ${evPct(r.close_ev)}</span>`}</div></div>`;
 }
 // NBA player props: both books' lines are saved once, shortly before tip, so there's no separate closing check.
 function evPropsView(e) {
