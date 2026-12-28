@@ -176,3 +176,9 @@ Yes. Every run reads this file before picking and adds to it after grading.
   news; ESPN summary API (lastFiveGames, pickcenter open/close, injuries) and Rotowire lineups page were best.
 - 2026-12-19 (set up by the thread session): Iowa +3.5 (1.5u, -108) won outright: +1.39u, closed +3.5 (no
   CLV either way). Boise +17.5 (0.75u) pending, closed +19.5 (-2.0 pts CLV). Bankroll 101.39u.
+
+## Final (2026-12-27): experiment retired by Michael
+- 36 bets, 17-19, bankroll 100u -> 98.55u (-1.45u). Singles at flat 1u: 9-11, ROI -13% +/- 44 (pure noise).
+  Props 8-8 (-0.73u). No parlays or other bets. Line value vs DK close: average 0.0 pts, beat it 4 of 16.
+- Verdict: no sign of an edge over DraftKings, which is what the no-CLV result says too. Michael stopped
+  the twice-daily runs to focus on +EV bets. Record kept here in case it's restarted.

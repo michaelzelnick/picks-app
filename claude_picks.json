@@ -894,12 +894,12 @@
    "source": "DK via data.vsin.com prop page, ~4:20 PM ET; the page does not label the side, over assumed (predictem lists over 15.5 -120)",
    "price_check": "self-reported",
    "locked_at": "2026-12-27T21:24:28Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "loss",
+   "profit": -0.5,
+   "actual": 10.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "BKN 106 - NY 115"
   },
   {
    "id": "prop-401910199-36",
@@ -922,15 +922,15 @@
    "source": "DK via data.vsin.com prop page, ~4:20 PM ET; the page does not label the side, over assumed (Covers also shows 15.5)",
    "price_check": "self-reported",
    "locked_at": "2026-12-27T21:24:29Z",
-   "result": null,
-   "profit": null,
-   "actual": null,
+   "result": "loss",
+   "profit": -0.5,
+   "actual": 6.0,
    "close_line": null,
    "close_odds": null,
-   "final": null
+   "final": "MIL 92 - ORL 113"
   }
  ],
- "updated": "2026-12-27T21:24:29Z",
+ "updated": "2026-12-28T01:50:52Z",
  "stats": {
   "all": {
    "n": 20,
@@ -944,8 +944,8 @@
    "clv_n": 16,
    "clv_avg": 0.0,
    "beat_close": 4,
-   "pending": 2,
-   "real_units": -0.45
+   "pending": 0,
+   "real_units": -1.45
   },
   "nba": {
    "n": 2,
@@ -959,8 +959,8 @@
    "clv_n": 1,
    "clv_avg": 1.0,
    "beat_close": 1,
-   "pending": 2,
-   "real_units": 0.31
+   "pending": 0,
+   "real_units": -0.69
   },
   "nfl": {
    "n": 2,
@@ -1022,12 +1022,12 @@
    "pending": 0,
    "real_units": 0.27
   },
-  "bankroll": 99.55,
+  "bankroll": 98.55,
   "props": {
-   "n": 14,
+   "n": 16,
    "w": 8,
-   "l": 6,
-   "units": 0.27
+   "l": 8,
+   "units": -0.73
   },
   "others": {
    "n": 0,
