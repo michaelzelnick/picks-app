@@ -18,15 +18,8 @@ const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "
 
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
-const DEV_SECTIONS = { NBA: ["+EV", "Points", "Shadow"], NFL: ["+EV", "Anytime TD"] };
-const CLAUDE_SPORTS = { nba: "NBA", nfl: "NFL", cfb: "College FB", cbb: "College BB", nhl: "NHL" };
-// Pills on the dev-only Claude tab: All, NBA, NFL, plus any other sport Claude has bet.
-const claudePills = () => ["All", "NBA", "NFL", ...Object.keys(CLAUDE_SPORTS).filter((k) => !["nba", "nfl"].includes(k) &&
-  (CLAUDE?.picks || []).some((x) => x.sport === k || (x.legs || []).some((l) => l.sport === k))).map((k) => CLAUDE_SPORTS[k])];
-// Claude's own paper picks (made by a daily scheduled Claude session, saved on picks-app branch claude/picks).
-const CLAUDE_URL = "https://raw.githubusercontent.com/michaelzelnick/picks-app/refs/heads/claude/picks/claude_picks.json";
-let CLAUDE = null;
-const CLAUDE_BANKROLL = 100;   // paper bankroll in units (1u = 1% of the starting roll)
+const DEV_SECTIONS = { NBA: ["Points", "Shadow"], NFL: ["Anytime TD"] };
+const EV_PILLS = ["All bets", "Player props", "College", "Game lines"];   // the dev-only +EV tab
 // The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
 const DEV = location.pathname.includes("/dev/");
 const NS = DEV ? "dev:" : "";
@@ -440,23 +433,59 @@ function shadowView(sport, b) {
 const evPrice = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
 const evPct = (v) => (v == null ? "—" : sgn(v * 100, 1) + "%");
 const EV_NOTE = { bet: "Paper bet", "old price": "Skipped: old price", "too big": "Skipped: too good to be true" };
-function plusEvView(sport, b) {
-  const h = `<div class="banner warn">🧪 <b>Paper only.</b> This looks for bets where DraftKings pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. It has nothing to do with the model's picks. Most days there will be none.</div>`;
-  return sport === "NBA" ? h + `<h2>🏀 Player points</h2>` + evPointsView(b.plus_ev_points) + `<h2 style="margin-top:30px">🏀 Game lines</h2>` + evGamesView(sport, b.plus_ev) : h + evGamesView(sport, b.plus_ev);
+function plusEvView(view) {
+  const props = DATA.sports.NBA.plus_ev_points, college = DATA.college, old = [["NBA", DATA.sports.NBA.plus_ev], ["NFL", DATA.sports.NFL.plus_ev]];
+  const h = `<div class="banner warn">🧪 <b>Paper only.</b> Bets where DraftKings pays more than the fair price, using Pinnacle (a sharp book) to work out what's fair. This is separate from the model's picks.</div>`;
+  if (view === "Player props") return h + evPropsView(props);
+  if (view === "College") return h + evGamesView("college basketball", college);
+  if (view === "Game lines") return h + `<p class="small">NBA and NFL moneylines, spreads and totals were checked December 24–27, then stopped. None of the prices reached the 1% needed for a paper bet, so those credits now go to player props and college games.</p>` +
+    old.map(([sport, e]) => (e ? `<h2>${sport} (${e.compared} prices, ${e.games} games)</h2>` + table(e.groups.map((g) => ({ "Compared with fair": g.group, Prices: g.n, Share: pct0(g.n / e.compared) }))) : "")).join("");
+  return h + evAllView(props, college, old);
 }
-// Player points: both books' lines are saved once, shortly before tip, so there's no separate closing check.
-function evPointsView(e) {
-  if (!e) return `<p class="muted small">No player points compared with Pinnacle yet. They're checked shortly before each game.</p>`;
+// Every +EV paper bet in one place.
+function evAllView(props, college, old) {
+  const kinds = [];
+  const add = (name, e, x = e) => { if (e) kinds.push({ name, bets: x.bets, wins: x.wins, losses: x.losses, units: x.units }); };
+  for (const x of props?.by_stat || []) add(`NBA ${x.stat}`, x);
+  if (props && !props.by_stat) add("NBA points", props);
+  add("College basketball", college);
+  for (const [sport, e] of old) if (e?.bets) add(`${sport} game lines`, e);
+  const bets = [...(props?.list || []).map((r) => ({ ...r, sport: "🏀 NBA" })), ...(college?.list || []).map((r) => ({ ...r, sport: "🎓 College" })),
+    ...old.flatMap(([sport, e]) => (e?.list || []).map((r) => ({ ...r, sport })))];
+  const isOpen = (r) => r.result === "upcoming" || r.result === "live";
+  const open = bets.filter(isOpen).sort((a, b) => (a.tip < b.tip ? -1 : 1)), done = bets.filter((r) => !isOpen(r)).sort((a, b) => (a.tip < b.tip ? 1 : -1)).slice(0, 80);
+  const sum = (k) => kinds.reduce((t, x) => t + x[k], 0), w = sum("wins"), l = sum("losses"), n = w + l;
+  const expected = [props, college, ...old.map((x) => x[1])].reduce((t, e) => t + (e?.expected_wins || 0), 0);
+  let h = `<div class="tiles">` + tile("Record", n ? `${w}–${l}` : "—", n ? `fair prices expect ${expected.toFixed(1)} wins` : "no finished bets yet") +
+    tile("Units", n ? sgn(sum("units"), 1) : "—", "paper profit, 1 unit each") + `</div>`;
+  h += note(n < 300 ? `Too early to judge: ${n} finished bet${n === 1 ? "" : "s"}. A few hundred gives a first hint, and it takes thousands to be sure.` : "Compare the record with what fair prices expect. The gap is what matters.");
+  h += `<h2>Open bets (${open.length})</h2>` + (open.length ? `<div class="cards">` + open.map(evCard).join("") + `</div>` : `<p class="muted small">None right now. Player props are checked shortly before each game, and college games once a day.</p>`);
+  h += `<h2>By type</h2>` + table(kinds.map((x) => ({ Type: x.name, Bets: x.bets, Record: x.wins + x.losses ? `${x.wins}–${x.losses}` : "—", Units: x.wins + x.losses ? sgn(x.units, 1) : "—" })));
+  if (done.length) h += `<h2>Finished bets</h2>` + table(done.map((r) => ({ Date: md(r.tip), Bet: r.bet, Result: RESULT[r.result] || "Void", DK: evPrice(r.dk), Edge: evPct(r.ev),
+    Units: r.units == null ? "" : sgn(r.units, 2), Game: r.game })));
+  return h;
+}
+function evCard(r) {
+  return `<div class="card"><div class="card-top"><span>${r.sport ? esc(r.sport) + " · " : ""}${esc(r.game)}</span><span>${r.result === "live" ? "Started" : esc(startText({ tip: r.tip, date: r.tip }))}</span></div>` +
+    `<div class="card-mid"><div><div class="card-pick" style="font-size:1.15rem">${esc(r.bet)}</div><div class="card-price">DraftKings ${evPrice(r.dk)} · fair price ${evPrice(r.fair)}</div></div>` +
+    `<div class="card-pct">${evPct(r.ev)}<span>edge when found</span></div></div>` +
+    `<div class="chips"><span class="chip">Pinnacle ${evPrice(r.pin)}</span>${r.close_ev == null ? "" : `<span class="chip">At the close: ${evPct(r.close_ev)}</span>`}</div></div>`;
+}
+// NBA player props: both books' lines are saved once, shortly before tip, so there's no separate closing check.
+function evPropsView(e) {
+  if (!e) return `<p class="muted small">No player props compared with Pinnacle yet. They're checked shortly before each game.</p>`;
   const open = e.list.filter((r) => r.result === "upcoming" || r.result === "live"), done = e.list.filter((r) => !open.includes(r));
   const n = e.wins + e.losses;
   let h = `<h3>Open paper bets (${open.length})</h3>`;
   h += open.length ? table(open.map((r) => ({ Bet: r.bet, Edge: evPct(r.ev), DK: evPrice(r.dk), Fair: evPrice(r.fair), Game: r.game, When: r.result === "live" ? "Started" : startText({ tip: r.tip, date: r.tip }) })))
     : `<p class="muted small">None right now.</p>`;
   h += `<div class="tiles" style="margin-top:10px">` + tile("Record", n ? `${e.wins}–${e.losses}${e.pushes ? `–${e.pushes}` : ""}` : "—", n ? `fair price expects ${e.expected_wins.toFixed(1)} wins` : "no finished bets yet") +
-    tile("Units", n ? sgn(e.units, 1) : "—", "paper profit, 1 unit each") + tile("Paper bets", e.bets, `from ${e.same_number} player lines`) +
+    tile("Units", n ? sgn(e.units, 1) : "—", "paper profit, 1 unit each") + tile("Paper bets", e.bets, `from ${e.same_number} lines`) +
     tile("Average edge", evPct(e.avg_ev), "when found") + `</div>`;
-  h += note(`Pinnacle had lines on ${e.players} players so far, ${e.same_number} at the same number as DraftKings. Only those can be compared.${e.set_aside ? ` ${e.set_aside} set aside as old or too good to be true.` : ""}`);
+  h += note(`Pinnacle had ${e.players} of these lines so far, ${e.same_number} at the same number as DraftKings. Only those can be compared.${e.set_aside ? ` ${e.set_aside} set aside as old or too good to be true.` : ""}`);
   h += note("The record is mostly luck until there are thousands of bets.");
+  if (e.by_stat) h += `<h3 style="margin-top:14px">By stat</h3>` + table(e.by_stat.map((x) => ({ Stat: x.stat[0].toUpperCase() + x.stat.slice(1), "Lines compared": x.same_number, Bets: x.bets,
+    Record: x.wins + x.losses ? `${x.wins}–${x.losses}` : "—", Units: x.wins + x.losses ? sgn(x.units, 1) : "—" }))) + note("Points are checked for every game. Rebounds and assists are checked when there are spare odds credits.");
   h += `<details><summary>Best prices, ${esc(md(e.day))}</summary>` + table(e.best.map((r) => ({ Bet: r.bet, Edge: evPct(r.ev), DK: evPrice(r.dk), Fair: evPrice(r.fair), Game: r.game, Note: EV_NOTE[r.status] || "" }))) + `</details>`;
   if (done.length) h += `<details><summary>Finished paper bets (newest ${done.length})</summary>` + table(done.map((r) => ({ Date: md(r.tip), Bet: r.bet, Scored: r.points,
     Result: RESULT[r.result] || "Void", DK: evPrice(r.dk), Edge: evPct(r.ev), Units: r.units == null ? "" : sgn(r.units, 2), Game: r.game }))) + `</details>`;
@@ -465,13 +494,10 @@ function evPointsView(e) {
 function evGamesView(sport, e) {
   const price = evPrice, ev = evPct;
   let h = "";
-  if (!e) return h + `<p class="muted">No ${sport} prices checked yet. It checks once a day, within 3 hours of the first game.</p>`;
+  if (!e) return h + `<p class="muted">No ${sport} prices checked yet. It checks once a day: at 5 PM Eastern, or noon on weekends.</p>`;
   const open = e.list.filter((r) => r.result === "upcoming" || r.result === "live"), done = e.list.filter((r) => GRADED.has(r.result));
   h += `<h2>Open paper bets (${open.length})</h2>`;
-  h += open.length ? `<div class="cards">` + open.map((r) => `<div class="card"><div class="card-top"><span>${esc(r.game)}</span><span>${r.result === "live" ? RESULT.live : esc(startText({ tip: r.tip, date: r.tip }))}</span></div>` +
-      `<div class="card-mid"><div><div class="card-pick">${esc(r.bet)}</div><div class="card-price">DraftKings ${price(r.dk)} · fair price ${price(r.fair)}</div></div>` +
-      `<div class="card-pct">${ev(r.ev)}<span>edge when found</span></div></div>` +
-      `<div class="chips"><span class="chip">Pinnacle ${price(r.pin)}</span><span class="chip">${r.close_ev == null ? "Closing check: not yet" : `At the close: ${ev(r.close_ev)}`}</span></div></div>`).join("") + `</div>`
+  h += open.length ? `<div class="cards">` + open.map(evCard).join("") + `</div>`
     : `<p class="muted small">None right now.</p>`;
   h += `<h2>Last check</h2>` + note(`${esc(startText({ tip: e.last_scan, date: e.last_scan }))}. The best DraftKings prices it found, best first.`);
   h += table(e.best.map((r) => ({ Bet: r.bet, Edge: ev(r.ev), DK: price(r.dk), Fair: price(r.fair), Game: r.game,
@@ -486,124 +512,6 @@ function evGamesView(sport, e) {
   if (done.length) h += `<details><summary>Finished paper bets (newest ${done.length})</summary>` + table(done.map((r) => ({ Date: md(r.tip.slice(0, 10)), Bet: r.bet, Result: RESULT[r.result],
     DK: price(r.dk), Edge: ev(r.ev), "At close": ev(r.close_ev) + (r.moved ? "*" : ""), Units: sgn(r.units, 2), Game: r.game }))) +
     note("* Pinnacle's number had moved by the close, so this edge is estimated.") + `</details>`;
-  return h;
-}
-
-// ---------- Claude's own picks (paper test, dev only) ----------
-async function loadClaude() {
-  // GitHub's API has the newest copy right away; the raw link can lag up to 5 minutes, so it's only the backup.
-  let r = await fetch(`https://api.github.com/repos/michaelzelnick/picks-app/contents/claude_picks.json?ref=claude/picks&t=${Date.now()}`,
-    { cache: "no-store", headers: { Accept: "application/vnd.github.raw+json" } }).catch(() => null);
-  if (!r || !r.ok) r = await fetch(`${CLAUDE_URL}?t=${Date.now()}`, { cache: "no-store" });
-  if (r.ok) CLAUDE = await r.json();
-}
-// Live scores for Claude's bets, keyed by ESPN event id (all five sports).
-const CLAUDE_ESPN = { nba: "basketball/nba", nfl: "football/nfl", cfb: "football/college-football", cbb: "basketball/mens-college-basketball", nhl: "hockey/nhl" };
-const CLAUDE_SB_EXTRA = { cfb: "&groups=80&limit=300", cbb: "&groups=50&limit=400" };
-const CSCORES = {};
-const claudeBets = () => (CLAUDE?.picks || []).flatMap((x) => (x.legs ? [x, ...x.legs] : [x]));
-async function loadClaudeScores() {
-  const cut = Date.now() - 30 * 3600e3, want = new Set();
-  for (const x of claudeBets()) {
-    if (!x.event || !x.tip || Date.parse(x.tip) < cut) continue;
-    const day = new Date(x.tip).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, "");
-    want.add(`${x.sport}|${day}`);
-  }
-  await Promise.all([...want].map((k) => { const [sp, day] = k.split("|");
-    return fetch(`https://site.api.espn.com/apis/site/v2/sports/${CLAUDE_ESPN[sp]}/scoreboard?dates=${day}${CLAUDE_SB_EXTRA[sp] || ""}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
-        for (const e of (j && j.events) || []) {
-          const c = e.competitions[0], side = {};
-          for (const t of c.competitors) side[t.homeAway] = { team: t.team.abbreviation, score: +t.score || 0 };
-          if (side.home && side.away) CSCORES[e.id] = { state: e.status.type.state, detail: e.status.type.shortDetail || "", away: side.away, home: side.home };
-        }
-      }); }));
-}
-// Win/lose right now (or final, before the next run grades it) for spreads, totals and moneylines.
-function claudeLive(x) {
-  const s = CSCORES[x.event]; if (!s || s.state === "pre" || !["spread", "total", "ml"].includes(x.market)) return null;
-  let d;
-  if (x.market === "total") d = (s.away.score + s.home.score - x.line) * (x.side === "over" ? 1 : -1);
-  else { const me = s[x.side], them = x.side === "home" ? s.away : s.home; d = me.score + (x.market === "spread" ? x.line : 0) - them.score; }
-  return d > 0 ? "win" : d < 0 ? "loss" : "push";
-}
-function parlayLive(x) {
-  const r = x.legs.map((l) => l.result || claudeLive(l));
-  if (r.includes("loss") && x.legs.some((l, i) => r[i] === "loss" && (l.result || CSCORES[l.event]?.state === "post"))) return "loss";
-  return x.legs.every((l, i) => r[i] && (l.result || CSCORES[l.event]?.state === "post")) ? (r.every((v) => v === "push") ? "push" : "win") : null;
-}
-const amer = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
-const payout = (o) => (o > 0 ? o / 100 : 100 / -o);
-function unitStats(items) {   // items: [{result, profit}]
-  const g = items.filter((x) => GRADED.has(x.result));
-  const n = g.length, u = g.reduce((a, x) => a + x.profit, 0), roi = n ? u / n : 0;
-  const sd = n > 1 ? Math.sqrt(g.reduce((a, x) => a + (x.profit - roi) ** 2, 0) / (n - 1)) : 0;
-  const w = g.filter((x) => x.result === "win").length, l = g.filter((x) => x.result === "loss").length, p = n - w - l;
-  return { n, w, l, p, units: u, roi: roi * 100, luck: n ? (200 * sd) / Math.sqrt(n) : 0, rec: n ? `${w}–${l}` + (p ? `–${p}` : "") : "—" };
-}
-function claudeView(sport, b) {
-  let h = `<div class="banner warn">🤖 <b>Claude's own picks, paper only.</b> Claude bets its own 100u paper bankroll: it picks NBA, NFL, college football, college basketball and NHL games on its own (no peeking at the model), sizes each bet, can use the whole DraftKings menu (props, parlays and more), locks everything before tip at DraftKings' price, and writes down why. It needs a few hundred picks before the record means anything, so don't bet these.</div>`;
-  if (!CLAUDE) return h + `<p class="muted">No picks file yet. The first picks appear after Claude's first daily run.</p>`;
-  const key = sport === "All" ? null : Object.keys(CLAUDE_SPORTS).find((k) => CLAUDE_SPORTS[k] === sport);
-  const hasModel = !key || DATA.sports[sport];
-  const inKey = (x) => !key || x.sport === key;
-  const mine = CLAUDE.picks.filter((x) => inKey(x) || (x.type === "parlay" && x.legs.some((l) => l.sport === key)));
-  // Pick quality = singles at a flat 1u. Bankroll = real stakes, parlays included.
-  const flat = (list) => list.filter((x) => (x.type || "single") === "single").map((x) => ({ result: x.result, profit: x.flat ?? x.profit }));
-  const c = unitStats(flat(mine.filter(inKey))), all = unitStats(flat(CLAUDE.picks));
-  const real = CLAUDE.picks.reduce((a, x) => a + (x.profit || 0), 0);
-  const parl = CLAUDE.picks.filter((x) => x.type === "parlay" && x.result);
-  const extra = mine.filter((x) => ["prop", "other"].includes(x.type) && GRADED.has(x.result));
-  // The model over the same days, at the prices it logged (−110 when no price is shown).
-  const start = CLAUDE.picks.length ? CLAUDE.picks.map((x) => x.day).sort()[0] : "9999";
-  const modelPicks = !hasModel ? [] : graded(sport === "All" ? [...DATA.sports.NBA.picks, ...DATA.sports.NFL.picks] : DATA.sports[sport].picks).filter((x) => String(x.date).slice(0, 10) >= start).map((x) => {
-    const m = /\(([+-−]?\d+)\)\s*$/.exec(String(x.pick)); const o = m ? Number(m[1].replace("−", "-")) : -110;
-    return { result: x.status, profit: x.status === "win" ? payout(o) : x.status === "loss" ? -1 : 0 };
-  });
-  const mod = unitStats(modelPicks);
-  const roiTxt = (s) => (s.n ? `${sgn(s.roi, 1)}% ROI ± ${s.luck.toFixed(0)}` : "no graded picks yet");
-  const atRisk = CLAUDE.picks.filter((x) => !x.result).reduce((a, x) => a + x.units, 0);
-  h += `<div class="tiles">` +
-    tile("Claude's bankroll", `${(CLAUDE_BANKROLL + real).toFixed(1)}u`, `started at ${CLAUDE_BANKROLL}u${atRisk ? ` · ${atRisk.toFixed(1)}u riding now` : ""}`) +
-    tile(`Claude ${key ? sport + " " : ""}singles`, c.rec, `${sgn(c.units, 2)} u at 1u each · ${roiTxt(c)}`) +
-    (hasModel ? tile(`Model ${key ? sport : "NBA + NFL"}, same days`, mod.rec, `${sgn(mod.units, 2)} u · ${roiTxt(mod)}`) : "") +
-    (key ? tile("Claude singles, all sports", all.rec, `${sgn(all.units, 2)} u at 1u each · ${roiTxt(all)}`) : "") +
-    (extra.length ? tile("Props & other bets", `${extra.filter((x) => x.result === "win").length}–${extra.filter((x) => x.result === "loss").length}`, `${sgn(extra.reduce((a, x) => a + x.profit, 0), 2)} u`) : "") +
-    (parl.length ? tile("Parlays", `${parl.filter((x) => x.result === "win").length}–${parl.filter((x) => x.result === "loss").length}`, `${sgn(parl.reduce((a, x) => a + x.profit, 0), 2)} u`) : "");
-  const st = (CLAUDE.stats || {})[key || "all"];
-  if (st && st.clv_n) (h += tile("Beat the closing line", `${st.beat_close}/${st.clv_n}`, `avg ${sgn(st.clv_avg, 2)} pts vs DK close`));
-  h += `</div>` + note("<b>Bankroll</b> counts Claude's real bet sizes and parlays. The <b>singles</b> tiles count every single as 1u, so they judge pick quality on its own, the same way as the model. <b>± luck range</b> = how far ROI could swing from luck alone (about 95% of the time). Until the range stops crossing 0, the record could be pure luck. Break-even at −110 is 52.4%. <b>Beat the closing line</b> = did Claude get a better number than where DK closed? Pros treat that as the best early sign of real skill.");
-  const tipTxt = (x) => new Date(x.tip).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
-  const gameState = (x) => (x.legs ? (x.legs.every((l) => l.result || CSCORES[l.event]?.state === "post") ? "post" : x.legs.some((l) => ["in", "post"].includes(CSCORES[l.event]?.state)) ? "in" : "pre") : CSCORES[x.event]?.state || "pre");
-  const nowRes = (x) => x.result || (x.legs ? parlayLive(x) : claudeLive(x));
-  const badge = (r) => (r === "win" ? `<span class="res win">✅ WON</span>` : r === "loss" ? `<span class="res loss">❌ LOST</span>` : r ? `<span class="res">➖ ${esc(r.toUpperCase())}</span>` : `<span class="res">Final</span>`);
-  const card = (x, done) => {
-    const s = x.legs ? null : CSCORES[x.event], st = gameState(x), r = done ? nowRes(x) : null, live = !done && st === "in";
-    const lr = live && !x.legs ? claudeLive(x) : null;
-    return `<div class="card ${done && r ? "done " + r : ""}"><div class="card-top"><span>${esc(x.game)} · ${esc(tipTxt(x))}</span>` +
-      (done ? badge(r) : live ? `<span class="live">● Live${lr ? (lr === "win" ? " · winning" : lr === "loss" ? " · losing" : " · even") : ""}</span>` : `<span>Locked</span>`) + `</div>` +
-      (s && s.state !== "pre" ? scoreLine(s) : done && x.final ? `<div class="card-score"><b>${esc(x.final)}</b><span>Final</span></div>` : "") +
-      `<div class="card-mid"><div><div class="card-pick">${esc(x.type === "parlay" ? `${x.legs.length}-leg parlay` : x.pick)}</div><div class="card-price">${esc(amer(x.odds))} · ${esc(x.units)}u${done && x.profit != null ? ` · ${sgn(x.profit, 2)}u` : ""}${x.close_line != null && x.market !== "ml" ? ` · DK closed ${esc(x.close_line)}` : ""}</div></div>` +
-      (x.confidence ? `<div class="card-pct">${esc(x.confidence)}%<span>Claude's %</span></div>` : "") + `</div>` +
-      (x.price_check === "self-reported" ? `<p class="small muted" style="margin:6px 0 0">Price Claude found on DK (${esc(x.source || "")}), not auto-checked${x.actual != null ? ` · actual: ${esc(x.actual)}` : ""}${x.settle_note ? ` · ${esc(x.settle_note)}` : ""}</p>` : "") +
-      (x.type === "parlay" ? `<p class="small" style="margin:6px 0 0">${x.legs.map((l) => { const lr2 = l.result || claudeLive(l), ls = CSCORES[l.event];
-        const mark = lr2 === "win" ? "✅" : lr2 === "loss" ? "❌" : lr2 === "push" ? "➖" : "•";
-        return `${ls && ls.state !== "pre" && !l.result ? (ls.state === "post" ? mark : "🔴") : l.result ? mark : "•"} ${esc(l.game)}: ${esc(l.pick)} (${esc(amer(l.odds))})${ls && ls.state !== "pre" ? ` · ${esc(ls.away.team)} ${ls.away.score}-${ls.home.score} ${esc(ls.home.team)}${ls.state === "in" ? " " + esc(ls.detail) : ""}` : ""}`; }).join("<br>")}</p>` : "") +
-      `<p class="small" style="margin:6px 0 0">${esc(x.reason)}</p></div>`;
-  };
-  // Open = not graded and not finished yet. Finished tonight = game over (graded or not) in the last ~18 hours.
-  const recent = Date.now() - 18 * 3600e3;
-  const finishedUngraded = (x) => !x.result && gameState(x) === "post";
-  const open = mine.filter((x) => !x.result && !finishedUngraded(x)).sort((a, z) => (a.tip < z.tip ? -1 : 1));
-  const tonight = mine.filter((x) => (finishedUngraded(x) || (x.result && Date.parse(x.tip) > recent))).sort((a, z) => (a.tip < z.tip ? 1 : -1));
-  const older = mine.filter((x) => x.result && !tonight.includes(x)).sort((a, z) => (a.tip < z.tip ? 1 : -1));
-  h += `<h2>Open bets (${open.length})</h2>` + (open.length ? `<div class="cards">${open.map((x) => card(x, false)).join("")}</div>` : `<p class="muted">No open bets right now.</p>`);
-  if (tonight.length) {
-    const rs = tonight.map(nowRes); const w = rs.filter((r) => r === "win").length, l = rs.filter((r) => r === "loss").length;
-    h += `<h2>Finished recently (${w}–${l})</h2><div class="cards">${tonight.map((x) => card(x, true)).join("")}</div>`;
-  }
-  if (older.length) h += `<h2>Earlier (${older.length})</h2>` + table(older.map((x) => ({ Day: md(x.day), Game: x.game, Pick: x.pick, Price: amer(x.odds), Stake: x.units + "u", Result: RESULT[x.result] || x.result, Units: sgn(x.profit, 2) })));
-  if (CLAUDE.updated) h += note(`Claude's file updated ${new Date(CLAUDE.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET.`);
   return h;
 }
 
@@ -634,16 +542,12 @@ const ALERT_KINDS = [
   { id: "NBA", name: "🏀 NBA", kinds: [
     { code: "np", name: "Standard picks", about: "The model adds a new pick" },
     { code: "nc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" },
-    { code: "ne", name: "+EV game lines", about: "DraftKings pays more than the fair price", dev: true },
-    { code: "nx", name: "+EV player points", about: "The same check on player points", dev: true }] },
+    { code: "nx", name: "+EV player props", about: "The same check on points, rebounds and assists", dev: true }] },
   { id: "NFL", name: "🏈 NFL", kinds: [
     { code: "fp", name: "Standard picks", about: "The model adds a new pick" },
-    { code: "fc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" },
-    { code: "fe", name: "+EV game lines", about: "DraftKings pays more than the fair price", dev: true }] },
-  { id: "Claude", name: "🤖 Claude's bets", dev: true, kinds: [
-    { code: "cs", name: "Single game bets", about: "Spreads, totals and moneylines, every sport" },
-    { code: "cp", name: "Props and other bets", about: "Player props, team totals and so on" },
-    { code: "cl", name: "Parlays", about: "Two or more games in one bet" }] },
+    { code: "fc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" }] },
+  { id: "College", name: "🎓 College basketball", dev: true, kinds: [
+    { code: "ce", name: "+EV game lines", about: "DraftKings pays more than the fair price", dev: true }] },
   { id: "MLB", name: "⚾ MLB", soon: true, kinds: [] },
 ].filter((g) => DEV || !g.dev).map((g) => ({ ...g, kinds: g.kinds.filter((k) => DEV || !k.dev) }));
 const ALERT_CODES = ALERT_KINDS.flatMap((g) => g.kinds.map((k) => k.code));
@@ -793,7 +697,6 @@ async function refresh() {
     else DATA = await fetchData();
     lastChecked = Date.now();
     await loadScores().catch(() => {});
-    if (DEV) { await loadClaude().catch(() => {}); await loadClaudeScores().catch(() => {}); }
     try { localStorage.setItem(NS + "cache", JSON.stringify(DATA)); } catch (e) { /* phone storage full: just skip caching */ }
     render();
   } catch (e) {
@@ -807,17 +710,16 @@ function render(msg = "") {
   const tab = state.tab;
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   $("#title").classList.toggle("dev", DEV);
-  $("#title").textContent = tab === "Claude" ? "🤖 Claude's picks" : tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : tab === "MLB" ? "⚾ MLB" : "🏈 NFL";
+  $("#title").textContent = tab === "EV" ? "💰 +EV bets" : tab === "Stats" ? "Is there an edge?" : tab === "Settings" ? "Alerts" : tab === "NBA" ? "🏀 NBA" : tab === "MLB" ? "⚾ MLB" : "🏈 NFL";
   $("#updated").textContent = DATA ? `Picks as of ${fmtBuilt(DATA.built)}` + (lastChecked ? ` · checked ${new Date(lastChecked).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "") : "";
   const pills = $("#pills");
   if (SECTIONS[tab]) {
     const list = [...SECTIONS[tab], ...(DEV ? DEV_SECTIONS[tab] || [] : [])];
     if (!list.includes(state.view[tab])) state.view[tab] = "Picks";
     pills.innerHTML = list.map((s) => `<button class="pill ${state.view[tab] === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
-  } else if (tab === "Claude") {
-    const cp = claudePills();
-    if (!cp.includes(state.view.Claude)) state.view.Claude = "All";
-    pills.innerHTML = cp.map((s) => `<button class="pill ${state.view.Claude === s ? "on" : ""}" data-view="${s}">${s === "All" ? "All sports" : s}</button>`).join("");
+  } else if (tab === "EV") {
+    if (!EV_PILLS.includes(state.view.EV)) state.view.EV = EV_PILLS[0];
+    pills.innerHTML = EV_PILLS.map((s) => `<button class="pill ${state.view.EV === s ? "on" : ""}" data-view="${s}">${s}</button>`).join("");
   } else pills.innerHTML = "";
   let h = "";
   if (tab === "Settings" || (!DATA && showSettings())) h = settingsView(tab === "Settings" ? msg : msg);
@@ -826,11 +728,11 @@ function render(msg = "") {
     if (msg) h += `<div class="banner warn">${esc(msg)}</div>`;
     if (tab === "Stats") h += statsView();
     else if (tab === "MLB") h += mlbView();
-    else if (tab === "Claude") h += claudeView(state.view.Claude || "All");
+    else if (tab === "EV") h += plusEvView(state.view.EV);
     else {
       const b = DATA.sports[tab]; const v = state.view[tab];
       if (b.problem) h += `<div class="banner warn">⚠️ ${esc(b.problem)}</div>`;
-      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView, Shadow: shadowView, "+EV": plusEvView }[v](tab, b);
+      h += { Picks: picksView, Record: recordView, "Early lines": earlyView, Results: resultsView, "Anytime TD": tdView, Points: pointsView, Shadow: shadowView }[v](tab, b);
     }
   }
   $("#main").innerHTML = h;
@@ -879,7 +781,6 @@ $("#refresh").addEventListener("click", refresh);
 setInterval(async () => {
   const live = Object.values(SCORES).some((m) => Object.values(m).some((g) => g.state === "in"));
   if (!document.hidden && live && ["NBA", "NFL"].includes(state.tab) && state.view[state.tab] === "Picks") { await loadScores().catch(() => {}); render(); }
-  if (!document.hidden && state.tab === "Claude" && Object.values(CSCORES).some((g) => g.state === "in")) { await loadClaudeScores().catch(() => {}); render(); }
 }, 15000);
 
 // Every time the app comes back on screen, grab the newest picks (at most once every 15 seconds).
@@ -894,7 +795,7 @@ window.addEventListener("focus", freshen);
 
 // Start instantly from the last saved copy, then refresh in the background.
 try { Object.assign(state, JSON.parse(localStorage.getItem(NS + "ui") || "{}")); } catch (e) { /* ignore */ }
-if (!["NBA", "NFL", "MLB", "Stats", "Settings", ...(DEV ? ["Claude"] : [])].includes(state.tab)) state.tab = "NBA";
+if (!["NBA", "NFL", "MLB", "Stats", "Settings", ...(DEV ? ["EV"] : [])].includes(state.tab)) state.tab = "NBA";
 try { DATA = JSON.parse(localStorage.getItem(NS + "cache") || "null"); } catch (e) { DATA = null; }
 if (DATA && state.tab === "Settings") state.tab = "NBA";
 if (location.hash === "#admin" && !isAdmin()) state.tab = "Settings";
