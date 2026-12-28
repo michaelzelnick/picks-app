@@ -19,7 +19,7 @@ const RESULT = { win: "✅ WIN", loss: "❌ LOSS", push: "➖ PUSH", upcoming: "
 let DATA = null;
 // Sections only the test copy shows (Michael checks them there before anyone else sees them).
 const DEV_SECTIONS = { NBA: ["Points", "Shadow"], NFL: ["Anytime TD"] };
-const EV_PILLS = ["All bets", "Player props", "College", "Game lines"];   // the dev-only +EV tab
+const EV_PILLS = ["All bets", "Player props", "College", "Game lines"];   // the +EV tab
 // The test copy at /picks-app/dev/ keeps its own saved settings, so it can't disturb the real app.
 const DEV = location.pathname.includes("/dev/");
 const NS = DEV ? "dev:" : "";
@@ -429,7 +429,7 @@ function shadowView(sport, b) {
   return h;
 }
 
-// ---------- +EV paper log (dev only): DraftKings' price vs Pinnacle's fair price ----------
+// ---------- +EV paper log: DraftKings' price vs Pinnacle's fair price ----------
 const evPrice = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v);
 const evPct = (v) => (v == null ? "—" : sgn(v * 100, 1) + "%");
 const dec = (a) => (a > 0 ? a / 100 : 100 / -a);   // what $1 wins at an American price
@@ -546,17 +546,17 @@ function statsView() {
 
 // ---------- Alert choices: which kinds of alert this phone wants ----------
 // Each kind has a two-letter code. nfl/alerts.py in sports-models uses the same codes when it sends.
-// dev: true = the page it's about only exists in the test copy, so the choice does too.
+// Mark a choice (or a whole sport) dev: true if the page it's about only exists in the test copy.
 const ALERT_KINDS = [
   { id: "NBA", name: "🏀 NBA", kinds: [
     { code: "np", name: "Standard picks", about: "The model adds a new pick" },
     { code: "nc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" },
-    { code: "nx", name: "+EV player props", about: "The same check on points, rebounds and assists", dev: true }] },
+    { code: "nx", name: "+EV player props", about: "A sportsbook pays more than the fair price (paper only)" }] },
   { id: "NFL", name: "🏈 NFL", kinds: [
     { code: "fp", name: "Standard picks", about: "The model adds a new pick" },
     { code: "fc", name: "Changes to standard picks", about: "A pick flips, its line moves, or it's dropped" }] },
-  { id: "College", name: "🎓 College basketball", dev: true, kinds: [
-    { code: "ce", name: "+EV game lines", about: "DraftKings pays more than the fair price", dev: true }] },
+  { id: "College", name: "🎓 College basketball", kinds: [
+    { code: "ce", name: "+EV game lines", about: "A sportsbook pays more than the fair price (paper only)" }] },
   { id: "MLB", name: "⚾ MLB", soon: true, kinds: [] },
 ].filter((g) => DEV || !g.dev).map((g) => ({ ...g, kinds: g.kinds.filter((k) => DEV || !k.dev) }));
 const ALERT_CODES = ALERT_KINDS.flatMap((g) => g.kinds.map((k) => k.code));
@@ -804,7 +804,7 @@ window.addEventListener("focus", freshen);
 
 // Start instantly from the last saved copy, then refresh in the background.
 try { Object.assign(state, JSON.parse(localStorage.getItem(NS + "ui") || "{}")); } catch (e) { /* ignore */ }
-if (!["NBA", "NFL", "MLB", "Stats", "Settings", ...(DEV ? ["EV"] : [])].includes(state.tab)) state.tab = "NBA";
+if (!["NBA", "NFL", "MLB", "Stats", "Settings", "EV"].includes(state.tab)) state.tab = "NBA";
 try { DATA = JSON.parse(localStorage.getItem(NS + "cache") || "null"); } catch (e) { DATA = null; }
 if (DATA && state.tab === "Settings") state.tab = "NBA";
 if (location.hash === "#admin" && !isAdmin()) state.tab = "Settings";
